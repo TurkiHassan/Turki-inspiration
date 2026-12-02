@@ -293,7 +293,8 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         heroArt.setAlpha(0.6f);
         frame.addView(heroArt, new FrameLayout.LayoutParams(-1, -1));
         View sideScrim = new View(context);
-        sideScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+        // The dark side of the scrim sits under the text: left in English, right in Arabic.
+        sideScrim.setBackground(new GradientDrawable(Tr.arabic() ? GradientDrawable.Orientation.RIGHT_LEFT : GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{Nator.CONTENT_BG, Nator.alpha(Nator.CONTENT_BG, 0.7f), Nator.alpha(Nator.CONTENT_BG, 0.05f)}));
         frame.addView(sideScrim, new FrameLayout.LayoutParams(-1, -1));
         View bottomScrim = new View(context);
@@ -348,11 +349,14 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
                 host.progress.snapshotsFor(XtreamContentType.MOVIE).values(),
                 host.progress.snapshotsFor(XtreamContentType.EPISODE).values(), 3);
         for (WatchProgressStore.EntrySnapshot snapshot : resume) {
+            if (!host.familyAllows(snapshot.item())) {
+                continue;
+            }
             String type = snapshot.item().type() == XtreamContentType.EPISODE ? Tr.t("Episode", "حلقة") : Tr.t("Movie", "فيلم");
             slides.add(new HeroSlide(snapshot.item(), type + "  ·  " + Tr.t("Continue watching", "تابع المشاهدة"), Tr.t("Resume", "استئناف")));
         }
         for (XtreamContentType type : new XtreamContentType[]{XtreamContentType.MOVIE, XtreamContentType.SERIES}) {
-            for (XtreamMediaItem item : host.favorites.list(type)) {
+            for (XtreamMediaItem item : host.familyFilter(host.favorites.list(type))) {
                 if (slides.size() >= 6) {
                     break;
                 }
@@ -379,7 +383,7 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         heroEyebrow.setText(slide.eyebrow.toUpperCase(Locale.ROOT));
         heroTitle.setText(slide.item.title());
         heroPill.setText(host.playlistTitle());
-        String url = PosterUrls.isUsable(slide.item.imageUrl()) ? slide.item.imageUrl() : "";
+        String url = PosterUrls.resolve(slide.item.imageUrl());
         PosterLoader.load(url, heroArt, false);
         PosterLoader.load(url, heroKeyArt, false);
         ((View) heroKeyArt.getParent()).setVisibility(url.isEmpty() ? View.GONE : View.VISIBLE);
@@ -442,22 +446,26 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         if (host.prefs.bool(SettingsPage.PREF_RAIL_CONTINUE, true) && !resume.isEmpty()) {
             List<RailCardAdapter.Card> cards = new ArrayList<>();
             for (WatchProgressStore.EntrySnapshot snapshot : resume) {
+                if (!host.familyAllows(snapshot.item())) {
+                    continue;
+                }
                 cards.add(new RailCardAdapter.Card(snapshot.item(),
                         ContinueWatchingPolicy.timeLeft(snapshot.positionMs(), snapshot.durationMs()), snapshot.progressPercent()));
             }
             addRail(Tr.t("Continue Watching", "تابع المشاهدة"), cards, false, null);
         }
 
-        List<XtreamMediaItem> favoriteChannels = host.favorites.list(XtreamContentType.LIVE);
+        List<XtreamMediaItem> favoriteChannels = host.familyFilter(host.favorites.list(XtreamContentType.LIVE));
         if (host.prefs.bool(SettingsPage.PREF_RAIL_LIVE_FAVORITES, true) && !favoriteChannels.isEmpty()) {
             addRail(Tr.t("Live now on your favorites", "الآن على قنواتك المفضلة"), cards(favoriteChannels), true, () -> host.openSection(Section.FAVORITES));
         }
-        List<XtreamMediaItem> recentChannels = host.history.list(XtreamContentType.LIVE);
+        List<XtreamMediaItem> recentChannels = host.familyFilter(host.history.list(XtreamContentType.LIVE));
         if (host.prefs.bool(SettingsPage.PREF_RAIL_RECENT_LIVE, true) && !recentChannels.isEmpty()) {
             addRail(Tr.t("Recently watched live TV", "قنوات شوهدت مؤخرًا"), cards(recentChannels), true, () -> host.openSection(Section.RECENT));
         }
         List<XtreamMediaItem> favoriteVod = new ArrayList<>(host.favorites.list(XtreamContentType.MOVIE));
         favoriteVod.addAll(host.favorites.list(XtreamContentType.SERIES));
+        favoriteVod = host.familyFilter(favoriteVod);
         if (host.prefs.bool(SettingsPage.PREF_RAIL_FAVORITE_VOD, true) && !favoriteVod.isEmpty()) {
             addRail(Tr.t("Favorite movies & series", "الأفلام والمسلسلات المفضلة"), cards(favoriteVod), false, () -> host.openSection(Section.FAVORITES));
         }

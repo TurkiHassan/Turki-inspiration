@@ -78,7 +78,7 @@ public final class RailCardAdapter extends RecyclerView.Adapter<RailCardAdapter.
     @Override
     public void onBindViewHolder(Holder holder, int position) {
         Card card = cards.get(position);
-        String url = PosterUrls.isUsable(card.item.imageUrl()) ? card.item.imageUrl() : "";
+        String url = PosterUrls.resolve(card.item.imageUrl());
         holder.fallback.setVisibility(url.isEmpty() ? View.VISIBLE : View.GONE);
         Nator.setIcon(holder.fallback, channels ? "live_tv" : card.item.type() == XtreamContentType.SERIES
                 || card.item.type() == XtreamContentType.EPISODE ? "tv" : "movie");

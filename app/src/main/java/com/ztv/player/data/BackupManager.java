@@ -21,11 +21,15 @@ public final class BackupManager {
     private final WatchProgressStore progressStore;
     private final SettingsStore settingsStore;
 
+    /** Backs up and restores the active playlist's lists (Settings is never open in Family mode). */
     public BackupManager(Context context) {
-        favoritesStore = new FavoritesStore(context);
-        historyStore = new HistoryStore(context);
-        progressStore = new WatchProgressStore(context);
+        String playlistId = new PlaylistIndex(context).activeId();
+        String profile = PlaylistIndex.profile(playlistId, false);
+        favoritesStore = new FavoritesStore(context, profile);
+        historyStore = new HistoryStore(context, profile);
+        progressStore = new WatchProgressStore(context, profile);
         settingsStore = new SettingsStore(context);
+        settingsStore.setPlaylistScope(PlaylistIndex.scope(playlistId));
     }
 
     public String export() throws Exception {

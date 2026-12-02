@@ -53,6 +53,7 @@ public final class SettingsStore {
             Arrays.asList(BUTTON_PLAY, BUTTON_FAVORITE, BUTTON_EXTERNAL);
 
     private final SharedPreferences preferences;
+    private String playlistScope;
 
     public SettingsStore(Context context) {
         preferences = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -240,12 +241,22 @@ public final class SettingsStore {
         setHiddenSections(type, current);
     }
 
+    /** Category names differ between providers, so each playlist hides its own (null = original). */
+    public void setPlaylistScope(String scope) {
+        playlistScope = scope;
+    }
+
+    private String hiddenKey(XtreamContentType type) {
+        String key = KEY_HIDDEN_SECTIONS_PREFIX + type.name();
+        return playlistScope == null ? key : key + "_" + playlistScope;
+    }
+
     public Set<String> hiddenSections(XtreamContentType type) {
-        return readStringSet(KEY_HIDDEN_SECTIONS_PREFIX + type.name());
+        return readStringSet(hiddenKey(type));
     }
 
     public void setHiddenSections(XtreamContentType type, Set<String> sections) {
-        writeStringSet(KEY_HIDDEN_SECTIONS_PREFIX + type.name(), sections);
+        writeStringSet(hiddenKey(type), sections);
     }
 
     public List<String> detailButtonOrder() {

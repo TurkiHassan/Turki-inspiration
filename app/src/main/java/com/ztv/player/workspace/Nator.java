@@ -58,8 +58,8 @@ public final class Nator {
     public static final int ON_SURFACE_VARIANT = 0xFFE0E2EC;
     public static final int HEADING = 0xFFD8DCE8;
     public static final int BODY = 0xFF8B93A8;
-    public static final int MUTED = 0xFF5C6478;
-    public static final int EYEBROW = 0xFF6B7494;
+    public static final int MUTED = 0xFF808AA2;
+    public static final int EYEBROW = 0xFF8D96B4;
     public static final int DESCRIPTION = 0xFFC7CCDA;
 
     // ─── Selection / focus ──────────────────────────────────────────────────
@@ -69,7 +69,8 @@ public final class Nator {
     public static final int SELECTION_SURFACE_STRONG = alpha(SELECTION, 0.28f);
     public static final int SELECTION_BORDER = alpha(SELECTION, 0.62f);
     public static final int SELECTION_GLOW = alpha(SELECTION, 0.44f);
-    public static final int FOCUS_RING = 0xFF8CBAFF;
+    /** White, so the remote's position never looks like the blue "selected" state. */
+    public static final int FOCUS_RING = 0xFFF5F7FC;
     public static final int HOVER_OVERLAY = 0x14FFFFFF;
 
     // ─── Lines ──────────────────────────────────────────────────────────────
@@ -89,11 +90,11 @@ public final class Nator {
     public static final int LIVE_BADGE = 0xFFD32F2F;
     public static final int PLAYER_ACCENT = 0xFF3474E8;
     public static final int PLAYER_TEXT = 0xFFE7ECF3;
-    public static final int PLAYER_MUTED = 0xFF6B7384;
+    public static final int PLAYER_MUTED = 0xFF8E96A8;
     public static final int TYPE_MOVIE = 0xFF42A5F5;
     public static final int TYPE_SERIES = 0xFFAB47BC;
     public static final int TYPE_LIVE = 0xFFEF5350;
-    public static final int BADGE_TEXT = 0xFF5C6478;
+    public static final int BADGE_TEXT = 0xFF808AA2;
     public static final int BADGE_BG = alpha(0xFF5C6478, 0.18f);
     public static final int CHIP_BG = alpha(0xFF292A2C, 0.76f);
     public static final int META_CHIP_BG = alpha(0xFFE6E1E5, 0.10f);
@@ -103,6 +104,9 @@ public final class Nator {
     public static final int ERROR = 0xFFFFB4AB;
 
     // ─── Typography ─────────────────────────────────────────────────────────
+    /** Smallest text size (CSS px): anything smaller is unreadable from the sofa on a 1080p TV. */
+    public static final float MIN_TEXT_CSS = 13f;
+
     public static final int W400 = 400;
     public static final int W500 = 500;
     public static final int W600 = 600;
@@ -190,7 +194,7 @@ public final class Nator {
         view.setText(value);
         view.setIncludeFontPadding(false);
         view.setTypeface(face(weight));
-        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, cssSize * K);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Math.max(cssSize, MIN_TEXT_CSS) * K);
         view.setTextColor(color);
         return view;
     }
@@ -296,12 +300,23 @@ public final class Nator {
         return fill;
     }
 
-    /** 2px --app-focus-ring outline, drawn inside the element (IPTVnator's negative-offset ring). */
-    public static GradientDrawable focusRing(Context context, float cssRadius) {
-        GradientDrawable ring = new GradientDrawable();
-        ring.setColor(Color.TRANSPARENT);
-        ring.setCornerRadius(fpx(context, cssRadius));
-        ring.setStroke(Math.max(2, px(context, 2.5f)), FOCUS_RING);
+    /**
+     * TV focus ring, drawn inside the element: a white outer stroke with a thin dark line inside it,
+     * so it reads on dark surfaces, on bright posters and on the white call-to-action button alike.
+     */
+    public static Drawable focusRing(Context context, float cssRadius) {
+        int outer = Math.max(3, px(context, 3.5f));
+        int inner = Math.max(1, px(context, 1.5f));
+        GradientDrawable white = new GradientDrawable();
+        white.setColor(Color.TRANSPARENT);
+        white.setCornerRadius(fpx(context, cssRadius));
+        white.setStroke(outer, FOCUS_RING);
+        GradientDrawable dark = new GradientDrawable();
+        dark.setColor(Color.TRANSPARENT);
+        dark.setCornerRadius(Math.max(0f, fpx(context, cssRadius) - outer));
+        dark.setStroke(inner, alpha(SHELL_BG, 0.85f));
+        LayerDrawable ring = new LayerDrawable(new Drawable[]{white, dark});
+        ring.setLayerInset(1, outer, outer, outer, outer);
         return ring;
     }
 

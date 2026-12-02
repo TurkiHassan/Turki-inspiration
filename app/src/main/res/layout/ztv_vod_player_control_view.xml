@@ -38,8 +38,8 @@
             android:fontFamily="@font/dm_sans_semibold"
             android:letterSpacing="0.12"
             android:singleLine="true"
-            android:textColor="#FF6B7384"
-            android:textSize="8.25dp" />
+            android:textColor="#FF9AA3B5"
+            android:textSize="10.5dp" />
 
         <TextView
             android:id="@+id/ztv_player_bar_title"
@@ -51,7 +51,7 @@
             android:singleLine="true"
             android:text="ZTV"
             android:textColor="#FFE7ECF3"
-            android:textSize="16.5dp" />
+            android:textSize="18dp" />
 
         <LinearLayout
             android:id="@id/exo_time"
@@ -69,7 +69,7 @@
                 android:fontFamily="@font/dm_sans_medium"
                 android:minWidth="48dp"
                 android:textColor="#FFE7ECF3"
-                android:textSize="9.75dp" />
+                android:textSize="12dp" />
 
             <androidx.media3.ui.DefaultTimeBar
                 xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -92,7 +92,7 @@
                 android:fontFamily="@font/dm_sans_medium"
                 android:minWidth="48dp"
                 android:textColor="#FF9AA3B5"
-                android:textSize="9.75dp" />
+                android:textSize="12dp" />
         </LinearLayout>
 
         <LinearLayout

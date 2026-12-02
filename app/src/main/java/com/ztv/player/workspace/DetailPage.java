@@ -7,6 +7,7 @@ import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.TextUtils;
+import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -66,6 +67,10 @@ public final class DetailPage extends Page {
     private final Map<String, List<XtreamMediaItem>> seasons = new LinkedHashMap<>();
     private String selectedSeason;
     private boolean episodeGrid;
+    private View focusPark;
+    private boolean destroyed;
+    /** Retry was pressed: focus waits on the placeholder until episodes or the error return. */
+    private boolean retryPending;
 
     public DetailPage(WorkspaceActivity host, XtreamMediaItem item) {
         super(host);
@@ -111,11 +116,15 @@ public final class DetailPage extends Page {
 
     @Override
     public void focusFromRail() {
-        if (parent != null && parent.contextPanel() != null) {
-            parent.focusFromRail();
-        } else {
-            requestInitialFocus();
-        }
+        // Right from the rail lands on the page the viewer is looking at, not on the categories
+        // of the grid underneath (picking one there would rebuild that hidden grid).
+        requestInitialFocus();
+    }
+
+    @Override
+    public void onDestroy() {
+        destroyed = true;
+        super.onDestroy();
     }
 
     @Override
@@ -157,7 +166,54 @@ public final class DetailPage extends Page {
 
         renderBasics();
         loadDetails();
-        return scroll;
+        FocusTrap trap = new FocusTrap(context);
+        trap.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        focusPark = new View(context);
+        focusPark.setFocusable(false);
+        trap.addView(focusPark, new FrameLayout.LayoutParams(1, 1));
+        return trap;
+    }
+
+    /**
+     * Holds focus for a moment while a focused part of the page is rebuilt, so Android never
+     * hands it to the rail or the categories panel. Focusable only while parked, so the D-pad
+     * can never land on it.
+     */
+    private void parkFocus() {
+        if (focusPark != null) {
+            focusPark.setFocusable(true);
+            focusPark.requestFocus();
+        }
+    }
+
+    private void unparkFocus() {
+        if (focusPark != null) {
+            focusPark.setFocusable(false);
+        }
+    }
+
+    /**
+     * Keeps D-pad focus inside the detail page. Android's focus search otherwise walks the whole
+     * window, so a press with no target in the page (Left from an episode, Down past the last
+     * one) handed focus to the categories panel or the rail. Up still reaches the header; Back
+     * leaves the page.
+     */
+    static final class FocusTrap extends FrameLayout {
+        FocusTrap(Context context) {
+            super(context);
+        }
+
+        @Override
+        public View focusSearch(View focused, int direction) {
+            View next = FocusFinder.getInstance().findNextFocus(this, focused, direction);
+            if (next != null) {
+                return next;
+            }
+            if (direction == View.FOCUS_UP) {
+                return super.focusSearch(focused, direction);
+            }
+            return focused;
+        }
     }
 
     private View buildBackdrop() {
@@ -254,9 +310,20 @@ public final class DetailPage extends Page {
 
     private void loadDetails() {
         if (item.type() == XtreamContentType.SERIES) {
+            // The skeleton goes up first: a cached series answers synchronously, and drawing the
+            // skeleton afterwards used to cover the episodes it had just rendered.
+            renderEpisodesLoading();
             host.catalog.seriesDetail(item.id(), detail -> {
-                if (detail == null) {
-                    renderEpisodesError();
+                if (destroyed) {
+                    return;
+                }
+                if (detail == null || detail.episodes().isEmpty()) {
+                    if (detail != null) {
+                        seriesDetail = detail;
+                        info = detail.info();
+                        applyInfo();
+                    }
+                    renderEpisodesError(detail != null);
                     return;
                 }
                 seriesDetail = detail;
@@ -265,7 +332,6 @@ public final class DetailPage extends Page {
                 applyInfo();
                 renderEpisodes();
             });
-            renderEpisodesLoading();
         } else {
             host.catalog.movieInfo(item.id(), loaded -> {
                 info = loaded;
@@ -324,6 +390,17 @@ public final class DetailPage extends Page {
     }
 
     private void renderActions() {
+        // The buttons are rebuilt when details arrive or playback returns. Removing the focused
+        // one made Android move focus to the side rail, so note it and put focus back after.
+        int focusedAction = -1;
+        for (int i = 0; i < actions.getChildCount(); i++) {
+            if (actions.getChildAt(i).hasFocus() || actions.getChildAt(i).isFocused()) {
+                focusedAction = i;
+            }
+        }
+        if (focusedAction >= 0) {
+            parkFocus();
+        }
         actions.removeAllViews();
         String meta;
         XtreamMediaItem target = item;
@@ -369,12 +446,12 @@ public final class DetailPage extends Page {
         FrameLayout more = Widgets.ghostIconButton(context, "more_horiz", Tr.t("More", "المزيد"), null);
         more.setOnClickListener(v -> showMore(v));
         actions.addView(more, Nator.size(context, 44, 44));
-        if (scroll != null && scroll.hasFocus() == false && host.top() == this) {
-            playButton.post(() -> {
-                if (host.getCurrentFocus() == null || !scroll.hasFocus()) {
-                    playButton.requestFocus();
-                }
-            });
+        if (focusedAction >= 0) {
+            View again = actions.getChildAt(Math.min(focusedAction, actions.getChildCount() - 1));
+            if (again != null) {
+                again.requestFocus();
+            }
+            unparkFocus();
         }
     }
 
@@ -505,6 +582,9 @@ public final class DetailPage extends Page {
         castSection.addView(header, Nator.margins(context, Nator.wrap(), 0, 36, 0, 0));
         HorizontalScrollView strip = new HorizontalScrollView(context);
         strip.setHorizontalScrollBarEnabled(false);
+        // Cast is information only: as a focus stop it swallowed a press with no visible ring.
+        strip.setFocusable(false);
+        strip.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         strip.setClipChildren(false);
         LinearLayout row = Nator.row(context);
         row.setGravity(Gravity.TOP);
@@ -538,7 +618,7 @@ public final class DetailPage extends Page {
     private void buildSeasons(List<XtreamMediaItem> episodes) {
         seasons.clear();
         for (XtreamMediaItem episode : episodes) {
-            String key = episode.categoryId().isEmpty() ? "1" : episode.categoryId();
+            String key = seasonKey(episode);
             List<XtreamMediaItem> list = seasons.get(key);
             if (list == null) {
                 list = new ArrayList<>();
@@ -547,7 +627,28 @@ public final class DetailPage extends Page {
             list.add(episode);
         }
         XtreamMediaItem resume = resumeEpisode();
-        selectedSeason = resume != null ? resume.categoryId() : seasons.isEmpty() ? null : seasons.keySet().iterator().next();
+        String resumeSeason = resume == null ? null : seasonKey(resume);
+        // A saved episode can carry a season label the provider no longer uses; never select a
+        // season that does not exist, or the page shows "0 episodes".
+        selectedSeason = resumeSeason != null && seasons.containsKey(resumeSeason) ? resumeSeason
+                : seasons.isEmpty() ? null : seasons.keySet().iterator().next();
+    }
+
+    private static String seasonKey(XtreamMediaItem episode) {
+        String key = episode.categoryId().trim();
+        return key.isEmpty() ? "1" : key;
+    }
+
+    /** The series' own episode with this id (saved progress items may carry stale fields). */
+    private XtreamMediaItem episodeById(int id) {
+        for (List<XtreamMediaItem> list : seasons.values()) {
+            for (XtreamMediaItem episode : list) {
+                if (episode.id() == id) {
+                    return episode;
+                }
+            }
+        }
+        return null;
     }
 
     private List<XtreamMediaItem> allEpisodes() {
@@ -565,7 +666,8 @@ public final class DetailPage extends Page {
         }
         XtreamMediaItem resume = SeriesResumeResolver.findResumeEpisode(host.progress.list(XtreamContentType.EPISODE), all);
         if (resume != null) {
-            return resume;
+            XtreamMediaItem own = episodeById(resume.id());
+            return own != null ? own : resume;
         }
         XtreamMediaItem last = SeriesResumeResolver.findLastWatchedEpisode(host.progress.snapshotsFor(XtreamContentType.EPISODE), all);
         if (last != null) {
@@ -591,7 +693,12 @@ public final class DetailPage extends Page {
     }
 
     private void renderEpisodesLoading() {
+        boolean hadFocus = episodesSection.hasFocus();
+        if (hadFocus) {
+            parkFocus();
+        }
         episodesSection.removeAllViews();
+        retryPending = hadFocus;
         LinearLayout header = Nator.row(context);
         header.addView(Nator.text(context, Tr.t("Episodes", "الحلقات"), 18, Nator.W600, Nator.HEADING));
         episodesSection.addView(header, Nator.margins(context, Nator.wrap(), 0, 36, 0, 0));
@@ -610,15 +717,39 @@ public final class DetailPage extends Page {
         }
     }
 
-    private void renderEpisodesError() {
+    private void renderEpisodesError(boolean noEpisodes) {
+        boolean hadFocus = episodesSection.hasFocus() || retryPending;
+        retryPending = false;
+        if (hadFocus) {
+            parkFocus();
+        }
         episodesSection.removeAllViews();
-        episodesSection.addView(Widgets.emptyState(context, "error_outline", Tr.t("Episodes unavailable", "تعذّر عرض الحلقات"),
-                Tr.t("The series details could not be loaded. Try again in a moment.", "تعذّر تحميل تفاصيل المسلسل. حاول مرة أخرى بعد قليل.")));
+        LinearLayout empty = noEpisodes
+                ? Widgets.emptyState(context, "video_library", Tr.t("No episodes yet", "لا توجد حلقات بعد"),
+                        Tr.t("The provider lists no episodes for this series right now.", "لا يعرض مزوّد الخدمة حلقات لهذا المسلسل حاليًا."))
+                : Widgets.emptyState(context, "error_outline", Tr.t("Episodes unavailable", "تعذّر عرض الحلقات"),
+                        Tr.t("The series details could not be loaded. Check the connection and try again.", "تعذّر تحميل تفاصيل المسلسل. تحقق من الاتصال وحاول مرة أخرى."));
+        TextView retry = host.dialogFilledButton(Tr.t("Try again", "إعادة المحاولة"), this::loadDetails);
+        empty.addView(retry, Nator.margins(context, Nator.wrap(), 0, 18, 0, 0));
+        episodesSection.addView(empty, Nator.margins(context, Nator.matchWidth(), 0, 36, 0, 0));
+        if (hadFocus) {
+            retry.requestFocus();
+            unparkFocus();
+        }
     }
 
     private void renderEpisodes() {
         if (seriesDetail == null) {
             return;
+        }
+        // Rebuilding removes the focused row; without this, Android hands focus to whatever is
+        // nearest on screen (the categories panel), e.g. after returning from an episode.
+        View focusedNow = host.getCurrentFocus();
+        Object focusedTag = focusedNow != null && isInside(focusedNow, episodesSection) ? focusedNow.getTag() : null;
+        boolean hadFocus = episodesSection.hasFocus() || retryPending;
+        retryPending = false;
+        if (hadFocus) {
+            parkFocus();
         }
         episodesSection.removeAllViews();
         List<XtreamMediaItem> episodes = selectedSeason == null ? new ArrayList<>() : seasons.get(selectedSeason);
@@ -667,6 +798,27 @@ public final class DetailPage extends Page {
                 episodesSection.addView(episodeRow(episodes.get(i), i + 1), Nator.margins(context, Nator.matchWidth(), 0, 0, 0, 2));
             }
         }
+        if (hadFocus) {
+            View again = focusedTag == null ? null : episodesSection.findViewWithTag(focusedTag);
+            if (again == null) {
+                again = episodesSection.findViewWithTag("season-" + selectedSeason);
+            }
+            if (again == null || !again.requestFocus()) {
+                if (playButton != null) {
+                    playButton.requestFocus();
+                }
+            }
+            unparkFocus();
+        }
+    }
+
+    private static boolean isInside(View view, View ancestor) {
+        for (android.view.ViewParent p = view.getParent(); p != null; p = p.getParent()) {
+            if (p == ancestor) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private View viewToggle() {
@@ -682,6 +834,7 @@ public final class DetailPage extends Page {
             Nator.focusable(button, 6);
             button.addView(Nator.icon(context, icons[i], 16, active ? Nator.HEADING : Nator.EYEBROW), new FrameLayout.LayoutParams(-1, -1));
             boolean grid = i == 0;
+            button.setTag(grid ? "view-grid" : "view-list");
             button.setOnClickListener(v -> {
                 episodeGrid = grid;
                 renderEpisodes();
@@ -751,6 +904,7 @@ public final class DetailPage extends Page {
                 Nator.margins(context, Nator.size(context, 28, 28), 12, 0, 8, 0));
         row.addView(Nator.icon(context, "more_horiz", 16, Nator.BODY), Nator.size(context, 28, 28));
         row.setOnClickListener(v -> host.play(episode, allEpisodes()));
+        row.setTag("episode-" + episode.id());
         return row;
     }
 
@@ -782,6 +936,7 @@ public final class DetailPage extends Page {
             card.addView(Nator.line(context, meta.metaLine(), 11.5f, Nator.W400, Nator.EYEBROW),
                     Nator.margins(context, Nator.size(context, 190, -2), 0, 3, 0, 0));
             card.setOnClickListener(v -> host.play(episode, allEpisodes()));
+            card.setTag("episode-" + episode.id());
             current.addView(card, Nator.margins(context, Nator.wrap(), 0, 0, 12, 0));
         }
     }

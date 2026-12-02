@@ -43,6 +43,7 @@ import com.ztv.player.data.HistoryStore;
 import com.ztv.player.data.KidsStore;
 import com.ztv.player.data.LibraryDiskCache;
 import com.ztv.player.data.ServerAddressPolicy;
+import com.ztv.player.data.PlaylistIndex;
 import com.ztv.player.data.ServerConfigStore;
 import com.ztv.player.data.SettingsStore;
 import com.ztv.player.data.WatchProgressStore;
@@ -86,6 +87,7 @@ public final class WorkspaceActivity extends Activity {
     ServerConfigStore serverConfig;
     WorkspacePrefs prefs;
     KidsStore kids;
+    PlaylistIndex playlists;
     private KidsGuard kidsGuard;
     private FrameLayout lockLayer;
     private View headerAdd;
@@ -129,6 +131,7 @@ public final class WorkspaceActivity extends Activity {
         Tr.setArabic("ar".equals(settings.appLanguage()));
         serverConfig = new ServerConfigStore(this);
         prefs = new WorkspacePrefs(this);
+        playlists = new PlaylistIndex(this);
         api = new XtreamApiClient(serverConfig);
         catalog = new Catalog(this, api, new LibraryDiskCache(getCacheDir()));
         kids = new KidsStore(this);
@@ -149,14 +152,18 @@ public final class WorkspaceActivity extends Activity {
         // Keystore-backed session read stays off the main thread (pitfall 8).
         new Thread(() -> {
             XtreamSessionStore store = new XtreamSessionStore(this);
-            XtreamCredentials saved = store.load();
+            migrateLegacyPlaylist(store);
+            PlaylistIndex.Entry active = playlists.active();
+            XtreamCredentials saved = active == null
+                    ? new XtreamCredentials("", "", "")
+                    : store.load(active.id, active.host);
             runOnUiThread(() -> {
                 sessionStore = store;
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
                 if (saved.isComplete()) {
-                    adoptCredentials(saved);
+                    activate(active.id, saved);
                     openStartPage();
                 } else {
                     showWelcome();
@@ -177,15 +184,47 @@ public final class WorkspaceActivity extends Activity {
         super.onPause();
     }
 
-    // ─── Kids mode ──────────────────────────────────────────────────────────
+    // ─── Family mode ──────────────────────────────────────────────────────────
 
     public boolean kidsMode() {
         return kids.isActive();
     }
 
-    /** Kids mode keeps its own favorites, history and progress, and filters the catalog. */
+    /**
+     * Family mode: saved lists (favorites, history, continue watching) and playback only offer what
+     * the parent still allows, so taking an item off the allow-list hides it everywhere at once.
+     * Episodes carry no series id and open only from an allowed series, so they pass.
+     */
+    boolean familyAllows(XtreamMediaItem item) {
+        if (item == null || !kids.isActive() || item.type() == XtreamContentType.EPISODE) {
+            return true;
+        }
+        return kids.policy().allows(item, null);
+    }
+
+    List<XtreamMediaItem> familyFilter(List<XtreamMediaItem> items) {
+        if (!kids.isActive()) {
+            return items;
+        }
+        List<XtreamMediaItem> kept = new ArrayList<>();
+        for (XtreamMediaItem item : items) {
+            if (familyAllows(item)) {
+                kept.add(item);
+            }
+        }
+        return kept;
+    }
+
+    /**
+     * Each playlist keeps its own favorites, history, progress, hidden categories and Family mode
+     * allow-list; Family mode adds its own favorites, history and progress on top.
+     */
     private void bindProfile() {
-        String profile = kids.isActive() ? "kids" : null;
+        String playlistId = playlists.activeId();
+        String scope = PlaylistIndex.scope(playlistId);
+        kids.setPlaylistScope(scope);
+        settings.setPlaylistScope(scope);
+        String profile = PlaylistIndex.profile(playlistId, kids.isActive());
         favorites = new FavoritesStore(this, profile);
         progress = new WatchProgressStore(this, profile);
         history = new HistoryStore(this, profile);
@@ -226,22 +265,22 @@ public final class WorkspaceActivity extends Activity {
         recreate();
     }
 
-    /** Settings › Kids mode › Start: the parent hands the TV over. */
+    /** Settings › Family mode › Start: the parent hands the TV over. */
     void enterKidsMode() {
         kids.setActive(true);
         bindProfile();
         applyKidsChrome();
         resetTo(new DashboardPage(this));
-        snack(Tr.t("Kids mode is on", "تم تشغيل وضع الأطفال"));
+        snack(Tr.t("Family mode is on", "تم تشغيل الوضع العائلي"));
     }
 
     void exitKidsMode() {
-        PinDialog.verify(this, Tr.t("Exit Kids mode", "الخروج من وضع الأطفال"), () -> {
+        PinDialog.verify(this, Tr.t("Exit Family mode", "الخروج من الوضع العائلي"), () -> {
             kids.setActive(false);
             bindProfile();
             applyKidsChrome();
             resetTo(new DashboardPage(this));
-            snack(Tr.t("Kids mode is off", "تم إيقاف وضع الأطفال"));
+            snack(Tr.t("Family mode is off", "تم إيقاف الوضع العائلي"));
         });
     }
 
@@ -330,42 +369,156 @@ public final class WorkspaceActivity extends Activity {
         rebuildRailContext();
     }
 
+    /** Makes {@code playlistId} the active playlist: its server, its lists and its catalog. */
+    private void activate(String playlistId, XtreamCredentials saved) {
+        playlists.setActive(playlistId);
+        serverConfig.setUserHost(saved.host());
+        bindProfile();
+        adoptCredentials(saved);
+    }
+
+    /** The single account saved before multi-playlist support becomes the first playlist. */
+    private void migrateLegacyPlaylist(XtreamSessionStore store) {
+        if (!playlists.isEmpty()) {
+            return;
+        }
+        XtreamCredentials legacy = store.load();
+        if (!legacy.isComplete()) {
+            return;
+        }
+        long addedAt;
+        try {
+            addedAt = Long.parseLong(prefs.string(SourcesPage.PREF_ADDED_AT, ""));
+        } catch (NumberFormatException exception) {
+            addedAt = System.currentTimeMillis();
+        }
+        playlists.adoptLegacy(prefs.string(PREF_TITLE, ""), legacy.host(), addedAt);
+    }
+
     public String playlistTitle() {
-        String title = prefs.string(PREF_TITLE, "");
-        if (title.isEmpty() && credentials != null) {
-            return ServerAddressPolicy.display(credentials.host());
-        }
-        return title.isEmpty() ? "ZTV" : title;
+        PlaylistIndex.Entry active = playlists.active();
+        return active == null ? "ZTV" : active.displayTitle();
     }
 
-    /** Called by the Add playlist dialog after the account authenticated. */
-    void onSourceAdded(XtreamCredentials signedIn, String title, boolean serverChanged) {
-        if (serverChanged) {
-            catalog.clearDisk();
-            prefs.put(SourcesPage.PREF_ADDED_AT, String.valueOf(System.currentTimeMillis()));
-        }
-        sessionStore.save(signedIn);
-        prefs.put(PREF_TITLE, title == null ? "" : title.trim());
-        adoptCredentials(signedIn);
-        resetTo(new CatalogPage(this, XtreamContentType.MOVIE));
+    public String activePlaylistId() {
+        return playlists.activeId();
     }
 
-    /** Sources › Delete: signs out and returns to the welcome state. */
-    void removeSource() {
+    /**
+     * Called by the Add playlist dialog after the account authenticated. {@code editingId} is the
+     * playlist being edited, or null for a new one.
+     */
+    void onSourceAdded(XtreamCredentials signedIn, String title, String editingId) {
+        String id;
+        if (editingId != null && playlists.entry(editingId) != null) {
+            id = editingId;
+            playlists.update(id, title, signedIn.host());
+        } else {
+            id = playlists.add(title, signedIn.host(), System.currentTimeMillis());
+        }
         if (sessionStore != null) {
-            sessionStore.clear();
+            sessionStore.save(id, signedIn);
         }
-        catalog.clearDisk();
-        credentials = null;
-        catalog.setCredentials(null);
-        prefs.put(PREF_TITLE, "");
-        updateSwitcher();
-        rebuildRailContext();
-        showWelcome();
+        activate(id, signedIn);
+        if (editingId != null && top() instanceof SourcesPage) {
+            ((SourcesPage) top()).refresh();
+            snack(Tr.t("Playlist saved", "تم حفظ الاشتراك"));
+        } else {
+            resetTo(new DashboardPage(this));
+            catalog.prefetch(XtreamContentType.MOVIE, XtreamContentType.LIVE, XtreamContentType.SERIES);
+            snack(Tr.t("Switched to " + playlistTitle(), "تم التبديل إلى " + playlistTitle()));
+        }
+    }
+
+    /** Header switcher or Sources: opens another saved playlist on its dashboard. */
+    void switchPlaylist(String playlistId) {
+        if (kids.isActive() || sessionStore == null) {
+            return;
+        }
+        PlaylistIndex.Entry entry = playlists.entry(playlistId);
+        if (entry == null) {
+            return;
+        }
+        if (playlistId.equals(playlists.activeId()) && hasSource()) {
+            if (top() instanceof SourcesPage) {
+                resetTo(new DashboardPage(this));
+            }
+            return;
+        }
+        XtreamSessionStore store = sessionStore;
+        new Thread(() -> {
+            XtreamCredentials saved = store.load(entry.id, entry.host);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!saved.isComplete()) {
+                    snack(Tr.t("Sign in to this playlist again", "سجّل الدخول إلى هذا الاشتراك من جديد"));
+                    new AddPlaylistDialog(this, new XtreamCredentials(entry.host, "", ""), entry.id).show();
+                    return;
+                }
+                activate(entry.id, saved);
+                resetTo(new DashboardPage(this));
+                catalog.prefetch(XtreamContentType.MOVIE, XtreamContentType.LIVE, XtreamContentType.SERIES);
+                snack(Tr.t("Switched to " + entry.displayTitle(), "تم التبديل إلى " + entry.displayTitle()));
+            });
+        }, "ztv-switch-playlist").start();
+    }
+
+    /** Opens the edit dialog for any saved playlist (its password is read off the main thread). */
+    void editPlaylist(String playlistId) {
+        PlaylistIndex.Entry entry = playlists.entry(playlistId);
+        if (entry == null || sessionStore == null) {
+            return;
+        }
+        XtreamSessionStore store = sessionStore;
+        new Thread(() -> {
+            XtreamCredentials saved = store.load(entry.id, entry.host);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    new AddPlaylistDialog(this, saved, entry.id).show();
+                }
+            });
+        }, "ztv-edit-playlist").start();
+    }
+
+    /** Sources › Delete: forgets one playlist; the app moves to another one, or to the welcome state. */
+    void removeSource(String playlistId) {
+        boolean wasActive = playlistId.equals(playlists.activeId());
+        if (sessionStore != null) {
+            sessionStore.remove(playlistId);
+        }
+        playlists.remove(playlistId);
+        if (playlists.isEmpty()) {
+            catalog.clearDisk();
+            credentials = null;
+            catalog.setCredentials(null);
+            bindProfile();
+            updateSwitcher();
+            rebuildRailContext();
+            showWelcome();
+            return;
+        }
+        if (wasActive) {
+            credentials = null;
+            switchPlaylist(playlists.activeId());
+        } else {
+            updateSwitcher();
+            if (top() instanceof SourcesPage) {
+                ((SourcesPage) top()).refresh();
+            }
+        }
+    }
+
+    List<PlaylistIndex.Entry> playlistEntries() {
+        return playlists.entries();
     }
 
     void updateSourceTitle(String title) {
-        prefs.put(PREF_TITLE, title == null ? "" : title.trim());
+        String id = playlists.activeId();
+        if (id != null) {
+            playlists.rename(id, title);
+        }
         updateSwitcher();
     }
 
@@ -554,6 +707,10 @@ public final class WorkspaceActivity extends Activity {
             return;
         }
         if (!hasSource()) {
+            return;
+        }
+        if (!familyAllows(item)) {
+            snack(Tr.t("Not available in Family mode", "غير متاح في الوضع العائلي"));
             return;
         }
         // The embedded live preview owns a separate ExoPlayer. Release it before handing
@@ -881,7 +1038,7 @@ public final class WorkspaceActivity extends Activity {
         railSettings = railButton(Page.Section.SETTINGS, "settings", Tr.t("Settings", "الإعدادات"), true);
         settingsHolder.addView(railSettings);
         FrameLayout exitKids = new FrameLayout(this);
-        exitKids.setContentDescription(Tr.t("Exit Kids mode", "الخروج من وضع الأطفال"));
+        exitKids.setContentDescription(Tr.t("Exit Family mode", "الخروج من الوضع العائلي"));
         Nator.focusable(exitKids, 14);
         exitKids.setBackground(Nator.states(new GradientDrawable(), Nator.rounded(this, Nator.HOVER_OVERLAY, 14)));
         exitKids.addView(Nator.icon(this, "lock", 20, Nator.SELECTION), new FrameLayout.LayoutParams(-1, -1));
@@ -1048,7 +1205,7 @@ public final class WorkspaceActivity extends Activity {
         LinearLayout badge = Nator.row(this);
         badge.setBackground(Nator.pill(this, Nator.SELECTION_SURFACE));
         Nator.pad(badge, 10, 0, 12, 0);
-        badge.addView(Nator.icon(this, "child_care", 18, Nator.SELECTION), Nator.margins(this, Nator.size(this, 20, 20), 0, 0, 6, 0));
+        badge.addView(Nator.icon(this, "family_restroom", 18, Nator.SELECTION), Nator.margins(this, Nator.size(this, 20, 20), 0, 0, 6, 0));
         TextView badgeText = Nator.line(this, "", 13, Nator.W600, Nator.SELECTION);
         badge.addView(badgeText);
         kidsGuard.bindBadge(badgeText);
@@ -1104,7 +1261,10 @@ public final class WorkspaceActivity extends Activity {
         }
         if (hasSource()) {
             switcherName.setText(playlistTitle());
-            switcherSubtitle.setText("Xtream Code");
+            int count = playlists.size();
+            switcherSubtitle.setText(count > 1
+                    ? Nator.plural(count, "playlist", "playlists", "اشتراك واحد", "اشتراكان", "اشتراكات", "اشتراك")
+                    : "Xtream");
         } else {
             switcherName.setText(Tr.t("Select playlist", "اختر الاشتراك"));
             switcherSubtitle.setText(Tr.t("No sources available", "لا توجد مصادر"));
@@ -1245,6 +1405,11 @@ public final class WorkspaceActivity extends Activity {
         int[] rootAt = new int[2];
         root.getLocationInWindow(rootAt);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2);
+        // A menu is as wide as its content (never narrower than its anchor, never wider than
+        // half the screen); weighted rows would otherwise stretch it across the whole TV.
+        menu.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        params.width = Math.min(Math.max(menu.getMeasuredWidth(), anchor.getWidth()), root.getWidth() / 2);
         // Screen coordinates: align the menu with the anchor's start edge in either direction.
         if (Tr.arabic()) {
             params.gravity = Gravity.RIGHT | Gravity.TOP;
@@ -1288,8 +1453,8 @@ public final class WorkspaceActivity extends Activity {
     /** Builds a mat-menu panel; each entry is {label, icon-or-null, checked?}. */
     public LinearLayout menuPanel() {
         LinearLayout menu = Nator.column(this);
-        menu.setBackground(Nator.rounded(this, Nator.MENU_BG, 4));
-        Nator.pad(menu, 0, 8, 0, 8);
+        menu.setBackground(Nator.rounded(this, Nator.MENU_BG, 12));
+        Nator.pad(menu, 8, 8, 8, 8);
         menu.setMinimumWidth(Nator.px(this, 112 * 2));
         return menu;
     }
@@ -1297,22 +1462,23 @@ public final class WorkspaceActivity extends Activity {
     public View menuItem(LinearLayout menu, String label, String icon, boolean checked, Runnable action) {
         LinearLayout item = Nator.row(this);
         Nator.pad(item, 16, 0, 16, 0);
-        item.setFocusable(true);
-        item.setClickable(true);
-        item.setBackground(Nator.states(new GradientDrawable(), new android.graphics.drawable.ColorDrawable(Nator.HOVER_OVERLAY)));
+        // Focus = white ring + lifted fill; "checked" (e.g. the active playlist) = blue icon and check,
+        // so the two never look alike on the TV.
+        Nator.focusable(item, 8);
+        item.setBackground(Nator.states(new GradientDrawable(), Nator.rounded(this, 0x1FFFFFFF, 8)));
         if (icon != null) {
-            item.addView(Nator.icon(this, icon, 24, Nator.ON_SURFACE_VARIANT), Nator.margins(this, Nator.size(this, 24, 24), 0, 0, 16, 0));
+            item.addView(Nator.icon(this, icon, 24, checked ? Nator.SELECTION : Nator.ON_SURFACE_VARIANT), Nator.margins(this, Nator.size(this, 24, 24), 0, 0, 16, 0));
         }
-        TextView text = Nator.line(this, label, 14, Nator.W400, Nator.ON_SURFACE);
+        TextView text = Nator.line(this, label, 15, checked ? Nator.W600 : Nator.W400, Nator.ON_SURFACE);
         item.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
         if (checked) {
-            item.addView(Nator.icon(this, "check", 24, Nator.ON_SURFACE_VARIANT), Nator.margins(this, Nator.size(this, 24, 24), 16, 0, 0, 0));
+            item.addView(Nator.icon(this, "check", 24, Nator.SELECTION), Nator.margins(this, Nator.size(this, 24, 24), 16, 0, 0, 0));
         }
         item.setOnClickListener(v -> {
             dismissTopOverlay();
             action.run();
         });
-        menu.addView(item, new LinearLayout.LayoutParams(-1, Nator.px(this, 48)));
+        menu.addView(item, new LinearLayout.LayoutParams(-1, Nator.px(this, 56)));
         return item;
     }
 
@@ -1343,23 +1509,41 @@ public final class WorkspaceActivity extends Activity {
 
     private void showSwitcherMenu(View anchor) {
         LinearLayout menu = menuPanel();
+        String activeId = hasSource() ? playlists.activeId() : null;
+        View activeRow = null;
+        for (PlaylistIndex.Entry entry : playlists.entries()) {
+            boolean active = entry.id.equals(activeId);
+            View row = menuItem(menu, entry.displayTitle(), active ? "cloud_done" : "cloud", active, () -> switchPlaylist(entry.id));
+            if (active) {
+                activeRow = row;
+            }
+        }
+        if (!playlists.isEmpty()) {
+            menu.addView(Nator.hairline(this, Nator.OUTLINE_VARIANT), Nator.margins(this,
+                    new LinearLayout.LayoutParams(-1, Math.max(1, Nator.px(this, 1))), 0, 6, 0, 6));
+        }
+        menuItem(menu, Tr.t("Add playlist", "إضافة اشتراك"), "playlist_add", false, () -> showAddPlaylist(null));
         if (hasSource()) {
-            menuItem(menu, playlistTitle(), "cloud", true, () -> openSection(Page.Section.VOD));
-            menuItem(menu, Tr.t("Account info", "معلومات الحساب"), "info", false, this::showAccountInfo);
             menuItem(menu, Tr.t("Refresh playlist", "تحديث الاشتراك"), "refresh", false, () -> {
                 catalog.refreshAll();
                 snack(Tr.t("Refreshing playlist...", "جارٍ تحديث الاشتراك..."));
             });
+            menuItem(menu, Tr.t("Account info", "معلومات الحساب"), "info", false, this::showAccountInfo);
         }
-        menuItem(menu, Tr.t("Manage sources", "إدارة المصادر"), "playlist_play", false, () -> openSection(Page.Section.SOURCES));
+        menuItem(menu, Tr.t("Manage playlists", "إدارة الاشتراكات"), "playlist_play", false, () -> openSection(Page.Section.SOURCES));
         showMenu(anchor, menu);
+        if (activeRow != null) {
+            View focusRow = activeRow;
+            menu.post(focusRow::requestFocus);
+        }
     }
 
+    /** Opens the dialog for a new playlist ({@code prefill} null) or to edit the active one. */
     public void showAddPlaylist(XtreamCredentials prefill) {
         if (kids.isActive()) {
             return;
         }
-        new AddPlaylistDialog(this, prefill).show();
+        new AddPlaylistDialog(this, prefill, prefill == null ? null : playlists.activeId()).show();
     }
 
     public void showAccountInfo() {

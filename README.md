@@ -16,11 +16,19 @@ with the Xtream Codes server address, username and password from their own provi
 - Search that tolerates spelling: Arabic letter variants and diacritics, Arabic-Indic digits,
   words in any order, number words ("MBC one", "روتانا واحد"), and Arabic spellings of Latin
   channel names ("ام بي سي اكشن" finds "MBC-Action-HD", "الجزيرة" finds "Al Jazeera")
-- Dashboard, favorites, watch history and resume ("continue watching")
-- Kids mode: a parent PIN, an allow-list of categories plus single channels, movies and series
-  (anything the provider adds later stays hidden), a separate kids profile for favorites and
-  history, a daily watch-time limit and bedtime, and a lock screen only the PIN opens
+- Dashboard, favorites, watch history and resume ("continue watching"), with episode artwork
+- Several playlists: add as many Xtream accounts as you like and switch between them from the
+  playlist chip in the header (OK, pick a playlist, OK). Each playlist keeps its own favorites,
+  watch history, resume points, hidden categories and Family mode allow-list; the account that
+  existed before the update becomes the first playlist with all its data
+- Family mode (الوضع العائلي): a parent PIN, an allow-list of categories plus single channels,
+  movies and series per playlist (anything the provider adds later stays hidden), a separate
+  family profile for favorites and history, a daily watch-time limit and bedtime, and a lock
+  screen only the PIN opens. Taking an item off the allow-list also hides it from favorites,
+  history and Continue Watching
 - Full Arabic interface with right-to-left layout (Settings › General › App language)
+- Built for the remote: a white two-tone focus ring that never looks like the blue "selected"
+  state, a minimum text size for viewing from the sofa, and higher-contrast secondary text
 - Screen edges setting that shrinks the interface for TVs that crop the picture (overscan)
 - Short EPG (now / next) on live channels
 - Playback through AndroidX Media3 (ExoPlayer) with auto-reconnect and tuned live/VOD buffering

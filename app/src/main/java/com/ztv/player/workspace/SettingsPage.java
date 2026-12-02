@@ -52,7 +52,7 @@ public final class SettingsPage extends Page {
     private final String[][] NAV = {
             {"APP", null, null},
             {"general", Tr.t("General", "عام"), "tune"},
-            {"kids", Tr.t("Kids mode", "وضع الأطفال"), "child_care"},
+            {"kids", Tr.t("Family mode", "الوضع العائلي"), "family_restroom"},
             {"playback", Tr.t("Playback", "التشغيل"), "play_circle"},
             {"dashboard", Tr.t("Dashboard", "الرئيسية"), "dashboard"},
             {"LIBRARY", null, null},
@@ -90,7 +90,7 @@ public final class SettingsPage extends Page {
 
     private static final String[][] SEARCH_INDEX = {
             {"general", "general appearance cover size titles covers startup start language theme arabic english لغة عربي عام"},
-            {"kids", "kids children child parental parent pin lock bedtime limit time أطفال الأطفال"},
+            {"kids", "family kids children child parental parent pin lock bedtime limit time عائلي العائلي عائلة أطفال الأطفال"},
             {"playback", "playback player auto-play autoplay next episode recently viewed history size"},
             {"dashboard", "dashboard rails continue watching favorites recently added sources live"},
             {"categories", "categories category hide hidden manage library"},
@@ -366,7 +366,7 @@ public final class SettingsPage extends Page {
         body.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    // ─── Kids mode ──────────────────────────────────────────────────────────
+    // ─── Family mode ──────────────────────────────────────────────────────────
 
     private static final int[] LIMIT_MINUTES = {KidsPolicy.UNLIMITED, 60, 120, 180, 240};
     private static final int[] BEDTIME_STARTS = {19 * 60, 20 * 60, 21 * 60, 22 * 60};
@@ -374,14 +374,14 @@ public final class SettingsPage extends Page {
 
     private void renderKids(LinearLayout page) {
         KidsStore kids = host.kids;
-        heading(page, Tr.t("Kids mode", "وضع الأطفال"), Tr.t(
-                "Hand the TV to your children: they see only the channels, movies and series you allow, within the time you set.",
-                "سلّم التلفاز لأطفالك: يرون فقط القنوات والأفلام والمسلسلات التي تسمح بها، وفي الوقت الذي تحدده."));
+        heading(page, Tr.t("Family mode", "الوضع العائلي"), Tr.t(
+                "Hand the TV to the family: everyone sees only the channels, movies and series you allow, within the time you set.",
+                "سلّم التلفاز للعائلة: يرى الجميع فقط القنوات والأفلام والمسلسلات التي تسمح بها، وفي الوقت الذي تحدده."));
         if (!kids.hasPin()) {
             LinearLayout setup = card(page, Tr.t("Get started", "البداية"));
             actionRow(setup, Tr.t("Create a parent PIN", "أنشئ رمز الوالدين"),
-                    Tr.t("The PIN protects Kids mode settings and is needed to leave Kids mode.",
-                            "الرمز يحمي إعدادات وضع الأطفال، ويُطلب للخروج من وضع الأطفال."),
+                    Tr.t("The PIN protects Family mode settings and is needed to leave Family mode.",
+                            "الرمز يحمي إعدادات الوضع العائلي، ويُطلب للخروج من الوضع العائلي."),
                     Tr.t("Create PIN", "إنشاء الرمز"), () -> PinDialog.create(host, () -> {
                         kidsUnlocked = true;
                         renderSectionAndFocus();
@@ -391,7 +391,7 @@ public final class SettingsPage extends Page {
         if (!kidsUnlocked) {
             LinearLayout locked = card(page, Tr.t("Locked", "مقفل"));
             actionRow(locked, Tr.t("Enter the parent PIN", "أدخل رمز الوالدين"),
-                    Tr.t("Kids mode settings are protected.", "إعدادات وضع الأطفال محمية."),
+                    Tr.t("Family mode settings are protected.", "إعدادات الوضع العائلي محمية."),
                     Tr.t("Unlock", "فتح"), () -> PinDialog.verify(host, Tr.t("Parent PIN", "رمز الوالدين"), () -> {
                         kidsUnlocked = true;
                         renderSectionAndFocus();
@@ -400,12 +400,12 @@ public final class SettingsPage extends Page {
         }
         KidsPolicy policy = kids.policy();
         LinearLayout mode = card(page, Tr.t("Mode", "الوضع"));
-        actionRow(mode, Tr.t("Start Kids mode now", "شغّل وضع الأطفال الآن"),
+        actionRow(mode, Tr.t("Start Family mode now", "شغّل الوضع العائلي الآن"),
                 Tr.t("Settings, sources and adding playlists are hidden until the PIN is entered.",
                         "تُخفى الإعدادات والمصادر وإضافة الاشتراكات حتى يُدخل الرمز."),
                 Tr.t("Start", "تشغيل"), host::enterKidsMode);
-        toggleRow(mode, Tr.t("Always start in Kids mode", "افتح دائمًا على وضع الأطفال"),
-                Tr.t("Turning the TV on opens ZTV in Kids mode.", "عند تشغيل التطبيق يفتح على وضع الأطفال."),
+        toggleRow(mode, Tr.t("Always start in Family mode", "افتح دائمًا على الوضع العائلي"),
+                Tr.t("Turning the TV on opens ZTV in Family mode.", "عند تشغيل التطبيق يفتح على الوضع العائلي."),
                 kids.autoStart(), kids::setAutoStart);
 
         LinearLayout content = card(page, Tr.t("Allowed content", "المحتوى المسموح"));
@@ -459,8 +459,8 @@ public final class SettingsPage extends Page {
         int categories = policy.categories().size();
         int items = policy.allowedItems().size();
         if (categories == 0 && items == 0) {
-            return Tr.t("Nothing is allowed yet: Kids mode would show an empty library.",
-                    "لا شيء مسموح بعد: سيظهر وضع الأطفال بلا محتوى.");
+            return Tr.t("Nothing is allowed yet: Family mode would show an empty library.",
+                    "لا شيء مسموح بعد: سيظهر الوضع العائلي بلا محتوى.");
         }
         return Tr.t("Allowed: " + Nator.plural(categories, "category", "categories")
                         + " and " + Nator.plural(items, "single item", "single items"),

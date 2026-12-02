@@ -29,6 +29,8 @@ final class AddPlaylistDialog {
     private final WorkspaceActivity host;
     private final Context context;
     private final XtreamCredentials prefill;
+    /** The playlist being edited, or null when adding a new one. */
+    private final String editingId;
     private EditText title;
     private EditText server;
     private EditText username;
@@ -37,10 +39,11 @@ final class AddPlaylistDialog {
     private TextView addButton;
     private boolean busy;
 
-    AddPlaylistDialog(WorkspaceActivity host, XtreamCredentials prefill) {
+    AddPlaylistDialog(WorkspaceActivity host, XtreamCredentials prefill, String editingId) {
         this.host = host;
         this.context = host;
         this.prefill = prefill;
+        this.editingId = prefill == null ? null : editingId;
     }
 
     void show() {
@@ -52,48 +55,23 @@ final class AddPlaylistDialog {
         scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
 
         card.addView(Nator.text(context, prefill != null ? Tr.t("Edit playlist", "تعديل الاشتراك") : Tr.t("Add playlist", "إضافة اشتراك"), 20, Nator.W600, Nator.HEADING));
-        card.addView(Nator.text(context, Tr.t("Pick how you want to connect. You can rename it later.", "اختر طريقة الاتصال. يمكنك تغيير الاسم لاحقًا."), 13, Nator.W400, Nator.BODY),
-                Nator.margins(context, Nator.wrap(), 0, 4, 0, 14));
+        card.addView(Nator.text(context, Tr.t("Enter the Xtream details your provider sent you.",
+                        "أدخل بيانات Xtream التي أرسلها لك مزوّد الخدمة."), 14, Nator.W400, Nator.BODY),
+                Nator.margins(context, Nator.wrap(), 0, 6, 0, 4));
 
-        String[][] methods = {
-                {"link", Tr.t("M3U URL", "رابط M3U"), Tr.t("Paste a link to a remote .m3u or .m3u8", "الصق رابط ملف ‎.m3u أو ‎.m3u8")},
-                {"description", Tr.t("M3U file", "ملف M3U"), Tr.t("Upload a playlist from your computer", "ارفع قائمة من جهازك")},
-                {"cloud", Tr.t("Xtream credentials", "بيانات Xtream"), Tr.t("Connect with host, username and password", "اتصل بالخادم واسم المستخدم وكلمة المرور")},
-                {"cast", Tr.t("Stalker portal", "بوابة Stalker"), Tr.t("MAC address and portal URL", "عنوان MAC ورابط البوابة")},
-                {"subject", Tr.t("Raw m3u text", "نص m3u"), Tr.t("For one-off lists or when you only have text", "لقوائم مؤقتة أو حين لا تملك إلا النص")},
-                {"auto_awesome", Tr.t("Auto-detect", "اكتشاف تلقائي"), Tr.t("Paste the message from your provider", "الصق الرسالة التي أرسلها مزوّدك")},
-        };
-        LinearLayout gridRow = null;
-        View xtreamCard = null;
-        for (int i = 0; i < methods.length; i++) {
-            if (i % 3 == 0) {
-                gridRow = Nator.row(context);
-                gridRow.setGravity(Gravity.TOP);
-                card.addView(gridRow, Nator.margins(context, Nator.matchWidth(), 0, i == 0 ? 0 : 10, 0, 0));
-            }
-            boolean active = i == 2;
-            View method = methodCard(methods[i][0], methods[i][1], methods[i][2], active);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, Nator.px(context, 122), 1f);
-            params.setMarginEnd(i % 3 == 2 ? 0 : Nator.px(context, 10));
-            gridRow.addView(method, params);
-            if (active) {
-                xtreamCard = method;
-            }
-        }
-
-        title = field("Playlist title*");
-        server = field("Server URL*");
+        title = field(Tr.t("Playlist name (optional)", "اسم الاشتراك (اختياري)"));
+        server = field(Tr.t("Server URL*", "عنوان الخادم*"));
         server.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        username = field("Username*");
-        password = field("Password*");
+        username = field(Tr.t("Username*", "اسم المستخدم*"));
+        password = field(Tr.t("Password*", "كلمة المرور*"));
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         password.setImeOptions(EditorInfo.IME_ACTION_DONE);
         if (prefill != null) {
-            title.setText(host.playlistTitle());
+            com.ztv.player.data.PlaylistIndex.Entry entry = host.playlists.entry(editingId);
+            title.setText(entry == null ? "" : entry.title);
             server.setText(ServerAddressPolicy.display(prefill.host()));
             username.setText(prefill.username());
-        } else {
-            server.setText(ServerAddressPolicy.display(host.serverConfig.effectiveHost()));
+            password.setText(prefill.password());
         }
 
         card.addView(fieldBox(title), Nator.margins(context, new LinearLayout.LayoutParams(-1, Nator.px(context, 52)), 0, 18, 0, 0));
@@ -104,7 +82,7 @@ final class AddPlaylistDialog {
         card.addView(fieldBox(password), Nator.margins(context, new LinearLayout.LayoutParams(-1, Nator.px(context, 52)), 0, 12, 0, 0));
 
         status = Nator.text(context, Tr.t("This test may send your username and password over unencrypted HTTP if HTTPS is unavailable.", "قد يرسل هذا الاختبار اسم المستخدم وكلمة المرور عبر HTTP غير المشفّر إن لم يتوفر HTTPS."),
-                13.5f, Nator.W400, Nator.ON_SURFACE);
+                13.5f, Nator.W400, Nator.BODY);
         card.addView(status, Nator.margins(context, Nator.matchWidth(), 0, 16, 0, 0));
 
         LinearLayout actions = Nator.row(context);
@@ -116,7 +94,7 @@ final class AddPlaylistDialog {
         }));
         actions.addView(Nator.spacer(context));
         actions.addView(host.dialogTextButton(Tr.t("Cancel", "إلغاء"), host::dismissTopOverlay), Nator.margins(context, Nator.wrap(), 0, 0, 8, 0));
-        actions.addView(Widgets.outlinedPill(context, null, Tr.t("Test HTTPS and HTTP", "اختبار HTTPS وHTTP"), () -> submit(true)),
+        actions.addView(Widgets.outlinedPill(context, null, Tr.t("Test connection", "اختبار الاتصال"), () -> submit(true)),
                 Nator.margins(context, Nator.wrap(), 0, 0, 8, 0));
         addButton = host.dialogFilledButton(prefill != null ? Tr.t("Save", "حفظ") : Tr.t("Add playlist", "إضافة اشتراك"), () -> submit(false));
         actions.addView(addButton);
@@ -146,37 +124,8 @@ final class AddPlaylistDialog {
         updateEnabled();
 
         host.showDialog(scroll, 780, null);
-        View first = prefill != null ? password : title;
+        View first = prefill != null && prefill.username().isEmpty() ? username : title;
         first.post(first::requestFocus);
-        if (xtreamCard != null) {
-            xtreamCard.setNextFocusDownId(View.NO_ID);
-        }
-    }
-
-    private View methodCard(String icon, String label, String sub, boolean active) {
-        LinearLayout card = Nator.column(context);
-        Nator.pad(card, 12, 10, 11, 12);
-        GradientDrawable rest = active
-                ? Nator.roundedStroke(context, Nator.alpha(Nator.SELECTION, 0.12f), 10, 1, Nator.SELECTION)
-                : Nator.roundedStroke(context, Nator.alpha(0xFF0D0F12, 0.7f), 10, 1, 0x0DFFFFFF);
-        GradientDrawable focused = active
-                ? Nator.roundedStroke(context, Nator.alpha(Nator.SELECTION, 0.18f), 10, 1, Nator.SELECTION)
-                : Nator.roundedStroke(context, Nator.CARD_HOVER_BG, 10, 1, 0x1FFFFFFF);
-        card.setBackground(Nator.states(rest, focused));
-        Nator.focusable(card, 10);
-        FrameLayout iconBox = new FrameLayout(context);
-        iconBox.setBackground(Nator.rounded(context, active ? Nator.alpha(Nator.SELECTION, 0.22f) : Nator.alpha(0xFF232840, 0.75f), 8));
-        iconBox.addView(Nator.icon(context, icon, 18, active ? Nator.SELECTION : Nator.MUTED), new FrameLayout.LayoutParams(-1, -1));
-        card.addView(iconBox, Nator.size(context, 32, 32));
-        card.addView(Nator.line(context, label, 13, Nator.W600, active ? Nator.SELECTION : Nator.HEADING), Nator.margins(context, Nator.wrap(), 0, 10, 0, 0));
-        TextView subtitle = Nator.text(context, sub, 11.5f, Nator.W400, Nator.MUTED);
-        subtitle.setMaxLines(2);
-        card.addView(subtitle, Nator.margins(context, Nator.matchWidth(), 0, 6, 0, 0));
-        if (!active) {
-            card.setAlpha(0.55f);
-            card.setOnClickListener(v -> host.snack(Tr.t("ZTV connects with Xtream credentials", "يتصل ZTV ببيانات Xtream")));
-        }
-        return card;
     }
 
     private EditText field(String label) {
@@ -198,7 +147,7 @@ final class AddPlaylistDialog {
     private View fieldBox(EditText edit) {
         FrameLayout box = new FrameLayout(context);
         GradientDrawable rest = Nator.roundedStroke(context, 0xF52C313D, 10, 1, Nator.OUTLINE);
-        GradientDrawable focused = Nator.roundedStroke(context, 0xF52C313D, 10, 2, Nator.SELECTION);
+        GradientDrawable focused = Nator.roundedStroke(context, 0xFF323846, 10, 3, Nator.FOCUS_RING);
         box.setBackground(rest);
         edit.setOnFocusChangeListener((v, hasFocus) -> box.setBackground(hasFocus ? focused : rest));
         box.addView(edit, new FrameLayout.LayoutParams(-1, -1));
@@ -245,17 +194,13 @@ final class AddPlaylistDialog {
                     return;
                 }
                 if (testOnly) {
-                    status.setText("Connection OK — the portal is active.");
+                    status.setText(Tr.t("Connection OK: the account is active.", "الاتصال ناجح: الحساب فعّال."));
                     status.setTextColor(Nator.SUCCESS);
                     return;
                 }
-                boolean serverChanged = AddPlaylistDialog.this.host.serverConfig.setUserHost(host);
-                XtreamCredentials signedIn = credentials.withHost(AddPlaylistDialog.this.host.serverConfig.effectiveHost());
                 String name = title.getText().toString().trim();
-                XtreamCredentials previous = AddPlaylistDialog.this.host.credentials();
-                boolean sameAccount = previous != null && previous.username().equals(signedIn.username());
                 AddPlaylistDialog.this.host.dismissTopOverlay();
-                AddPlaylistDialog.this.host.onSourceAdded(signedIn, name, serverChanged || !sameAccount);
+                AddPlaylistDialog.this.host.onSourceAdded(credentials, name, editingId);
             }
 
             @Override

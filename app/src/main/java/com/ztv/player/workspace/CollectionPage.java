@@ -186,7 +186,7 @@ public final class CollectionPage extends Page {
         List<XtreamMediaItem> items = new ArrayList<>();
         XtreamContentType[] types = {XtreamContentType.LIVE, XtreamContentType.MOVIE, XtreamContentType.SERIES};
         for (XtreamContentType type : types) {
-            items.addAll(kind == Kind.FAVORITES ? host.favorites.list(type) : host.history.list(type));
+            items.addAll(host.familyFilter(kind == Kind.FAVORITES ? host.favorites.list(type) : host.history.list(type)));
         }
         if (!query.isEmpty()) {
             List<XtreamMediaItem> filtered = new ArrayList<>();

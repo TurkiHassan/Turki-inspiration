@@ -86,7 +86,33 @@ public final class XtreamMediaParser {
         JSONObject root = new JSONObject(json == null ? "{}" : json);
         JSONObject episodesObject = root.optJSONObject("episodes");
         if (episodesObject == null) {
-            return new ArrayList<>();
+            // Some panels send the seasons as a JSON list ([[...], [...]]) instead of an object
+            // keyed by season number. Re-key it: each episode's own "season", else its position.
+            JSONArray seasonList = root.optJSONArray("episodes");
+            if (seasonList == null) {
+                return new ArrayList<>();
+            }
+            episodesObject = new JSONObject();
+            for (int index = 0; index < seasonList.length(); index++) {
+                JSONArray seasonEpisodes = seasonList.optJSONArray(index);
+                if (seasonEpisodes == null || seasonEpisodes.length() == 0) {
+                    continue;
+                }
+                JSONObject first = seasonEpisodes.optJSONObject(0);
+                String key = first == null ? "" : first.optString("season", "").trim();
+                if (key.isEmpty()) {
+                    key = String.valueOf(index + 1);
+                }
+                // Two lists for the same season are merged, never overwritten.
+                JSONArray existing = episodesObject.optJSONArray(key);
+                if (existing == null) {
+                    episodesObject.put(key, seasonEpisodes);
+                } else {
+                    for (int i = 0; i < seasonEpisodes.length(); i++) {
+                        existing.put(seasonEpisodes.opt(i));
+                    }
+                }
+            }
         }
 
         List<String> seasonKeys = new ArrayList<>();

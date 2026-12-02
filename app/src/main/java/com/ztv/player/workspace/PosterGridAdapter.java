@@ -125,7 +125,7 @@ public final class PosterGridAdapter extends RecyclerView.Adapter<PosterGridAdap
         holder.image.setScaleType(logo ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
         int inset = logo ? Nator.px(context, 18) : 0;
         holder.image.setPadding(inset, inset, inset, inset);
-        String url = PosterUrls.isUsable(item.imageUrl()) ? item.imageUrl() : "";
+        String url = PosterUrls.resolve(item.imageUrl());
         holder.placeholder.setVisibility(url.isEmpty() ? View.VISIBLE : View.GONE);
         Nator.setIcon(holder.placeholder, logo ? "live_tv" : item.type() == XtreamContentType.SERIES ? "tv" : "movie");
         PosterLoader.load(url, holder.image, false);

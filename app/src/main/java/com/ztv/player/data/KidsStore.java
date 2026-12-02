@@ -46,9 +46,23 @@ public final class KidsStore {
 
     private final SharedPreferences preferences;
     private KidsPolicy policy;
+    /** Null for the original playlist; otherwise the allow-list belongs to one playlist. */
+    private String playlistScope;
 
     public KidsStore(Context context) {
         preferences = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    /** Category and item ids differ between providers, so each playlist keeps its own allow-list. */
+    public void setPlaylistScope(String scope) {
+        if (scope == null ? playlistScope != null : !scope.equals(playlistScope)) {
+            playlistScope = scope;
+            policy = null;
+        }
+    }
+
+    private String scoped(String key) {
+        return playlistScope == null ? key : key + "_" + playlistScope;
     }
 
     // ─── Mode ───────────────────────────────────────────────────────────────
@@ -131,7 +145,7 @@ public final class KidsStore {
 
     public KidsPolicy policy() {
         if (policy == null) {
-            policy = new KidsPolicy(set(KEY_CATEGORIES), set(KEY_ALLOWED), set(KEY_BLOCKED),
+            policy = new KidsPolicy(set(scoped(KEY_CATEGORIES)), set(scoped(KEY_ALLOWED)), set(scoped(KEY_BLOCKED)),
                     preferences.getInt(KEY_DAILY_MINUTES, KidsPolicy.UNLIMITED),
                     preferences.getBoolean(KEY_BEDTIME, false),
                     preferences.getInt(KEY_BEDTIME_START, DEFAULT_BEDTIME_START),
@@ -145,8 +159,8 @@ public final class KidsStore {
      * showing allows it on its own.
      */
     public void setItemVisible(String itemKey, boolean categoryAllowed, boolean visible) {
-        Set<String> allowed = set(KEY_ALLOWED);
-        Set<String> blocked = set(KEY_BLOCKED);
+        Set<String> allowed = set(scoped(KEY_ALLOWED));
+        Set<String> blocked = set(scoped(KEY_BLOCKED));
         allowed.remove(itemKey);
         blocked.remove(itemKey);
         if (categoryAllowed && !visible) {
@@ -154,15 +168,15 @@ public final class KidsStore {
         } else if (!categoryAllowed && visible) {
             allowed.add(itemKey);
         }
-        preferences.edit().putStringSet(KEY_ALLOWED, allowed).putStringSet(KEY_BLOCKED, blocked).apply();
+        preferences.edit().putStringSet(scoped(KEY_ALLOWED), allowed).putStringSet(scoped(KEY_BLOCKED), blocked).apply();
         policy = null;
     }
 
     /** Allows or hides a whole category and drops the per-item exceptions inside it. */
     public void setCategory(String categoryKey, boolean allowed, Iterable<String> itemKeys) {
-        Set<String> categories = set(KEY_CATEGORIES);
-        Set<String> allowedItems = set(KEY_ALLOWED);
-        Set<String> blocked = set(KEY_BLOCKED);
+        Set<String> categories = set(scoped(KEY_CATEGORIES));
+        Set<String> allowedItems = set(scoped(KEY_ALLOWED));
+        Set<String> blocked = set(scoped(KEY_BLOCKED));
         if (allowed) {
             categories.add(categoryKey);
         } else {
@@ -172,8 +186,8 @@ public final class KidsStore {
             allowedItems.remove(key);
             blocked.remove(key);
         }
-        preferences.edit().putStringSet(KEY_CATEGORIES, categories)
-                .putStringSet(KEY_ALLOWED, allowedItems).putStringSet(KEY_BLOCKED, blocked).apply();
+        preferences.edit().putStringSet(scoped(KEY_CATEGORIES), categories)
+                .putStringSet(scoped(KEY_ALLOWED), allowedItems).putStringSet(scoped(KEY_BLOCKED), blocked).apply();
         policy = null;
     }
 

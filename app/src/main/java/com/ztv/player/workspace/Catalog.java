@@ -96,6 +96,11 @@ public final class Catalog {
         }
     }
 
+    /** Disk cache files belong to one account on one server, so two playlists never share them. */
+    static String cacheIdentity(XtreamCredentials credentials) {
+        return credentials.username() + "@" + credentials.host();
+    }
+
     public XtreamCredentials credentials() {
         return credentials;
     }
@@ -171,11 +176,13 @@ public final class Catalog {
             fetchNetwork(type, listener);
             return;
         }
-        String username = credentials.username();
+        XtreamCredentials requestCredentials = credentials;
+        String cacheIdentity = cacheIdentity(requestCredentials);
         readDisk(() -> {
-            List<XtreamMediaSection> disk = diskCache.read(username, type);
+            List<XtreamMediaSection> disk = diskCache.read(cacheIdentity, type);
             ui.post(() -> {
-                if (shutdown || activity.isDestroyed()) {
+                // A playlist switch while the disk was being read: this list belongs to the old one.
+                if (shutdown || activity.isDestroyed() || requestCredentials != credentials) {
                     return;
                 }
                 if (!disk.isEmpty()) {
@@ -220,7 +227,7 @@ public final class Catalog {
                 }
                 memory.put(type, result);
                 memoryTime.put(type, SystemClock.elapsedRealtime());
-                writeDisk(() -> diskCache.write(requestCredentials.username(), type, result));
+                writeDisk(() -> diskCache.write(cacheIdentity(requestCredentials), type, result));
                 Log.d(TAG, "perf " + type + "_network_loaded elapsedMs=" + (SystemClock.elapsedRealtime() - startedAt));
                 List<LibraryListener> listeners = waiting.remove(type);
                 if (listeners != null) {
@@ -337,20 +344,28 @@ public final class Catalog {
             return;
         }
         if (credentials == null) {
+            result.onResult(null);
             return;
         }
+        XtreamCredentials requestCredentials = credentials;
         api.fetchSeriesDetail(credentials, seriesId, new XtreamApiClient.Callback<XtreamSeriesDetail>() {
             @Override
             public void onSuccess(XtreamSeriesDetail detail) {
-                seriesCache.put(seriesId, detail);
-                if (!shutdown) {
-                    result.onResult(detail);
+                // A reply for a playlist the viewer has since switched away from is dropped:
+                // series ids repeat across providers and would fill the new playlist's cache.
+                if (shutdown || requestCredentials != credentials) {
+                    return;
                 }
+                // An empty episode list is not cached, so "Try again" asks the server again.
+                if (detail != null && !detail.episodes().isEmpty()) {
+                    seriesCache.put(seriesId, detail);
+                }
+                result.onResult(detail);
             }
 
             @Override
             public void onError(Exception exception) {
-                if (!shutdown) {
+                if (!shutdown && requestCredentials == credentials) {
                     result.onResult(null);
                 }
             }

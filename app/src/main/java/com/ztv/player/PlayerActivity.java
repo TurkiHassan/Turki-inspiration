@@ -208,7 +208,8 @@ public final class PlayerActivity extends Activity {
             finish();
             return;
         }
-        String profile = kidsStore.isActive() ? "kids" : null;
+        String profile = com.ztv.player.data.PlaylistIndex.profile(
+                new com.ztv.player.data.PlaylistIndex(this).activeId(), kidsStore.isActive());
         progressStore = new WatchProgressStore(this, profile);
         settingsStore = new SettingsStore(this);
         historyStore = new HistoryStore(this, profile);

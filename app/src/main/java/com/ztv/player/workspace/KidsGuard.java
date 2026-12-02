@@ -16,7 +16,7 @@ import com.ztv.player.ui.Tr;
 import java.util.Calendar;
 
 /**
- * Runs Kids mode inside the workspace: counts watch time while a preview plays, keeps the
+ * Runs Family mode inside the workspace: counts watch time while a preview plays, keeps the
  * header badge's "minutes left" current, and covers the app with a lock screen at bedtime
  * or when today's time is used up. Only the parent PIN lifts the lock.
  */
@@ -109,10 +109,10 @@ final class KidsGuard {
         }
         long left = kids.remainingMs(Calendar.getInstance());
         if (left == Long.MAX_VALUE) {
-            badgeText.setText(Tr.t("Kids", "الأطفال"));
+            badgeText.setText(Tr.t("Family", "عائلي"));
         } else {
             long minutes = (left + 59_999) / 60_000;
-            badgeText.setText(Tr.t("Kids · " + minutes + " min left", "الأطفال · باقي " + minutes + " د"));
+            badgeText.setText(Tr.t("Family · " + minutes + " min left", "عائلي · باقي " + minutes + " د"));
         }
     }
 
@@ -152,7 +152,7 @@ final class KidsGuard {
                     check();
                 }));
         extend.setTag("first");
-        TextView exit = host.dialogTextButton(Tr.t("Parent: exit Kids mode", "للوالدين: الخروج من وضع الأطفال"),
+        TextView exit = host.dialogTextButton(Tr.t("Parent: exit Family mode", "للوالدين: الخروج من الوضع العائلي"),
                 host::exitKidsMode);
         Widgets.trapFocus(extend, true, true, false, true);
         Widgets.trapFocus(exit, true, false, true, true);

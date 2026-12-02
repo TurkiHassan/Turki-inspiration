@@ -117,6 +117,36 @@ public class XtreamMediaParserTest {
     }
 
     @Test
+    public void parseSeriesEpisodes_acceptsEpisodesSentAsAList() throws Exception {
+        // Some Xtream panels send "episodes" as a JSON list of seasons instead of an object.
+        String json = "{\"episodes\":["
+                + "[{\"id\":\"110\",\"season\":1,\"title\":\"S1 E1\"},{\"id\":111,\"season\":\"1\",\"title\":\"S1 E2\"}],"
+                + "[{\"id\":220,\"title\":\"S2 E1\"}]"
+                + "]}";
+
+        List<XtreamMediaItem> episodes = XtreamMediaParser.parseSeriesEpisodes(json);
+
+        assertEquals(3, episodes.size());
+        assertEquals("S1 E1", episodes.get(0).title());
+        assertEquals("1", episodes.get(0).categoryId());
+        assertEquals("1", episodes.get(1).categoryId());
+        assertEquals("S2 E1", episodes.get(2).title());
+        assertEquals("2", episodes.get(2).categoryId());
+    }
+
+    @Test
+    public void parseSeriesEpisodes_listSeasonsWithTheSameKeyAreMerged() throws Exception {
+        // The first list says season 2; the second has no label and would also become "2".
+        String json = "{\"episodes\":[[{\"id\":10,\"season\":2,\"title\":\"A\"}],[{\"id\":20,\"title\":\"B\"}]]}";
+
+        List<XtreamMediaItem> episodes = XtreamMediaParser.parseSeriesEpisodes(json);
+
+        assertEquals(2, episodes.size());
+        assertEquals(10, episodes.get(0).id());
+        assertEquals(20, episodes.get(1).id());
+    }
+
+    @Test
     public void parseItems_readsRatingAndAddedStamp() throws Exception {
         List<XtreamMediaItem> movies = XtreamMediaParser.parseMovieItems("["
                 + "{\"name\":\"Rated\",\"stream_id\":1,\"rating\":\"8\",\"added\":\"1712000000\"},"
