@@ -98,4 +98,43 @@ public final class V025FeaturesTest {
             }
         }
     }
+
+    @Test
+    public void menuPlacementStaysInsideViewportInArabicRtlAndEnglishLtr() {
+        int w = 1200;
+        int h = 680;
+        int edge = 16;
+        int gap = 4;
+
+        // Arabic RTL: Refine button sits at the far left edge — menu must not escape left or right.
+        WorkspaceActivity.MenuBounds refineRtl = WorkspaceActivity.placeMenu(
+                w, h, 24, 90, 96, 40, 280, 520, gap, edge, true);
+        assertTrue(refineRtl.left >= edge);
+        assertTrue(refineRtl.left + refineRtl.width <= w - edge);
+        assertTrue(refineRtl.top >= edge);
+        assertTrue(refineRtl.top + refineRtl.height <= h - edge);
+
+        // Arabic RTL: Detail More (⋯) near lower half — tall menu flips above or scrolls inside bounds.
+        WorkspaceActivity.MenuBounds moreRtl = WorkspaceActivity.placeMenu(
+                w, h, 860, 400, 44, 44, 280, 420, gap, edge, true);
+        assertTrue(moreRtl.left >= edge);
+        assertTrue(moreRtl.left + moreRtl.width <= w - edge);
+        assertTrue(moreRtl.top >= edge);
+        assertTrue(moreRtl.top + moreRtl.height <= h - edge);
+        assertTrue(moreRtl.scrollable);
+
+        // Arabic RTL: anchor near far right edge — must not escape right edge.
+        WorkspaceActivity.MenuBounds farRightRtl = WorkspaceActivity.placeMenu(
+                w, h, 1140, 80, 50, 40, 260, 200, gap, edge, true);
+        assertTrue(farRightRtl.left >= edge);
+        assertTrue(farRightRtl.left + farRightRtl.width <= w - edge);
+
+        // English LTR: Refine button at far right edge — must shift left to stay inside viewport.
+        WorkspaceActivity.MenuBounds refineLtr = WorkspaceActivity.placeMenu(
+                w, h, 1080, 90, 96, 40, 280, 520, gap, edge, false);
+        assertTrue(refineLtr.left >= edge);
+        assertTrue(refineLtr.left + refineLtr.width <= w - edge);
+        assertTrue(refineLtr.top >= edge);
+        assertTrue(refineLtr.top + refineLtr.height <= h - edge);
+    }
 }

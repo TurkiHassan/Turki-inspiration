@@ -1466,35 +1466,124 @@ public final class WorkspaceActivity extends Activity {
         });
     }
 
-    /** mat-menu anchored under {@code anchor}. */
+    static final class MenuBounds {
+        final int left;
+        final int top;
+        final int width;
+        final int height;
+        final boolean scrollable;
+
+        MenuBounds(int left, int top, int width, int height, boolean scrollable) {
+            this.left = left;
+            this.top = top;
+            this.width = width;
+            this.height = height;
+            this.scrollable = scrollable;
+        }
+    }
+
+    /**
+     * Computes menu bounds in overlayLayer-local LTR coordinates so menus never overflow any
+     * screen edge in either Arabic RTL or English LTR, flipping above the anchor when needed.
+     */
+    static MenuBounds placeMenu(
+            int containerWidth,
+            int containerHeight,
+            int anchorLeft,
+            int anchorTop,
+            int anchorWidth,
+            int anchorHeight,
+            int measuredWidth,
+            int measuredHeight,
+            int gap,
+            int edge,
+            boolean rtl
+    ) {
+        int maxW = Math.max(1, containerWidth - edge * 2);
+        int width = Math.min(Math.max(measuredWidth, anchorWidth), Math.min(containerWidth / 2, maxW));
+        width = Math.max(1, Math.min(width, maxW));
+
+        int anchorRight = anchorLeft + anchorWidth;
+        int idealLeft = rtl ? (anchorRight - width) : anchorLeft;
+        int left = Math.max(edge, Math.min(idealLeft, containerWidth - edge - width));
+
+        int belowTop = anchorTop + anchorHeight + gap;
+        int spaceBelow = Math.max(0, containerHeight - edge - belowTop);
+        int spaceAbove = Math.max(0, anchorTop - gap - edge);
+        int maxH = Math.max(1, containerHeight - edge * 2);
+
+        int top;
+        int height;
+        boolean scrollable;
+        if (measuredHeight <= spaceBelow) {
+            top = belowTop;
+            height = measuredHeight;
+            scrollable = false;
+        } else if (spaceAbove >= measuredHeight) {
+            height = measuredHeight;
+            top = anchorTop - gap - height;
+            scrollable = false;
+        } else if (spaceAbove > spaceBelow) {
+            height = Math.min(measuredHeight, Math.min(spaceAbove, maxH));
+            top = Math.max(edge, anchorTop - gap - height);
+            scrollable = measuredHeight > height;
+        } else {
+            height = Math.min(measuredHeight, Math.min(spaceBelow, maxH));
+            top = Math.min(belowTop, Math.max(edge, containerHeight - edge - height));
+            scrollable = measuredHeight > height;
+        }
+        return new MenuBounds(left, top, width, height, scrollable);
+    }
+
+    /** mat-menu anchored under (or above) {@code anchor}, strictly clamped within the viewport. */
     public void showMenu(View anchor, View menu) {
         FrameLayout scrim = new FrameLayout(this);
+        // Absolute LTR coordinate space for pixel-exact clamping; the menu itself keeps RTL in Arabic.
+        scrim.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         scrim.setClickable(true);
-        int[] at = new int[2];
-        anchor.getLocationInWindow(at);
-        int[] rootAt = new int[2];
-        root.getLocationInWindow(rootAt);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2);
-        // A menu is as wide as its content (never narrower than its anchor, never wider than
-        // half the screen); weighted rows would otherwise stretch it across the whole TV.
+        scrim.setOnClickListener(v -> dismissTopOverlay());
+        menu.setLayoutDirection(Tr.arabic() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+
+        int[] anchorAt = new int[2];
+        anchor.getLocationInWindow(anchorAt);
+        int[] containerAt = new int[2];
+        overlayLayer.getLocationInWindow(containerAt);
+        int containerWidth = overlayLayer.getWidth() > 0 ? overlayLayer.getWidth() : root.getWidth();
+        int containerHeight = overlayLayer.getHeight() > 0 ? overlayLayer.getHeight() : root.getHeight();
+        int edge = Nator.px(this, 16);
+        int gap = Nator.px(this, 4);
+
+        // Measure unconstrained to read natural menu size, then clamp into overlayLayer bounds.
         menu.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        params.width = Math.min(Math.max(menu.getMeasuredWidth(), anchor.getWidth()), root.getWidth() / 2);
-        // Screen coordinates: align the menu with the anchor's start edge in either direction.
-        if (Tr.arabic()) {
-            params.gravity = Gravity.RIGHT | Gravity.TOP;
-            params.rightMargin = root.getWidth() - (at[0] - rootAt[0] + anchor.getWidth());
-        } else {
-            params.gravity = Gravity.LEFT | Gravity.TOP;
-            params.leftMargin = at[0] - rootAt[0];
+        MenuBounds bounds = placeMenu(
+                containerWidth,
+                containerHeight,
+                anchorAt[0] - containerAt[0],
+                anchorAt[1] - containerAt[1],
+                anchor.getWidth(),
+                anchor.getHeight(),
+                menu.getMeasuredWidth(),
+                menu.getMeasuredHeight(),
+                gap,
+                edge,
+                Tr.arabic());
+
+        View hostView = menu;
+        if (bounds.scrollable && !(menu instanceof android.widget.ScrollView)) {
+            android.widget.ScrollView wrapper = new android.widget.ScrollView(this);
+            wrapper.setLayoutDirection(Tr.arabic() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            wrapper.setVerticalScrollBarEnabled(false);
+            wrapper.addView(menu, new android.widget.ScrollView.LayoutParams(-1, -2));
+            hostView = wrapper;
         }
-        params.topMargin = at[1] - rootAt[1] + anchor.getHeight() + Nator.px(this, 4);
-        int maxMenuHeight = Math.max(Nator.px(this, 180), root.getHeight() - params.topMargin - Nator.px(this, 16));
-        if (menu instanceof android.widget.ScrollView && menu.getMeasuredHeight() > maxMenuHeight) {
-            params.height = maxMenuHeight;
-        }
-        menu.setElevation(Nator.fpx(this, 8));
-        scrim.addView(menu, params);
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                bounds.width, bounds.scrollable ? bounds.height : -2);
+        params.gravity = Gravity.LEFT | Gravity.TOP;
+        params.setMargins(bounds.left, bounds.top, 0, 0);
+        hostView.setElevation(Nator.fpx(this, 8));
+        scrim.addView(hostView, params);
         overlayLayer.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         overlayLayer.setVisibility(View.VISIBLE);
         View previousFocus = getCurrentFocus();
@@ -1507,11 +1596,12 @@ public final class WorkspaceActivity extends Activity {
                 previousFocus.requestFocus();
             }
         });
-        menu.post(() -> {
-            if (menu instanceof android.widget.ScrollView && ((ViewGroup) menu).getChildCount() > 0) {
-                ((ViewGroup) menu).getChildAt(0).requestFocus();
+        View focusTarget = hostView;
+        focusTarget.post(() -> {
+            if (focusTarget instanceof android.widget.ScrollView && ((ViewGroup) focusTarget).getChildCount() > 0) {
+                ((ViewGroup) focusTarget).getChildAt(0).requestFocus();
             } else {
-                menu.requestFocus();
+                focusTarget.requestFocus();
             }
         });
     }
