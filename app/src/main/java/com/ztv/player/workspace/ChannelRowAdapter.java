@@ -202,7 +202,7 @@ public final class ChannelRowAdapter extends RecyclerView.Adapter<ChannelRowAdap
 
             // .channel-logo-shell: 38px, 10px radius, grey 12% wash + inner hairline.
             FrameLayout shell = new FrameLayout(context);
-            GradientDrawable shellBg = Nator.roundedStroke(context, 0x1F7F7F7F, 10, 1, 0x14FFFFFF);
+            GradientDrawable shellBg = Nator.roundedStroke(context, 0x1F7F7F7F, 10, 1, Nator.CARD_BORDER);
             shell.setBackground(shellBg);
             shell.setClipToOutline(true);
             logo = new ImageView(context);
@@ -252,7 +252,7 @@ public final class ChannelRowAdapter extends RecyclerView.Adapter<ChannelRowAdap
             Context context = itemView.getContext();
             if (active) {
                 itemView.setBackground(Nator.selection(context, 12));
-                name.setTextColor(Nator.SELECTION);
+                name.setTextColor(Nator.SELECTION_TEXT);
                 star.setTextColor(Nator.SELECTION);
                 itemView.setTranslationY(-Nator.fpx(context, 1));
             } else {

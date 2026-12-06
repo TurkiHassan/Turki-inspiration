@@ -27,7 +27,8 @@ with the Xtream Codes server address, username and password from their own provi
   screen only the PIN opens. Taking an item off the allow-list also hides it from favorites,
   history and Continue Watching
 - Full Arabic interface with right-to-left layout (Settings › General › App language)
-- Built for the remote: a white two-tone focus ring that never looks like the blue "selected"
+- Six themes with live palette previews in Settings › Appearance (Dark, Light, Cream, Mocha, Night Owl and Black OLED)
+- Built for the remote: a high-contrast two-tone focus ring that never looks like the "selected"
   state, a minimum text size for viewing from the sofa, and higher-contrast secondary text
 - Screen edges setting that shrinks the interface for TVs that crop the picture (overscan)
 - Short EPG (now / next) on live channels

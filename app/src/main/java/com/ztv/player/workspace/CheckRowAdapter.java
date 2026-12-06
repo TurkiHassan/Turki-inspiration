@@ -93,7 +93,7 @@ final class CheckRowAdapter extends RecyclerView.Adapter<CheckRowAdapter.Holder>
         Nator.pad(row, 10, 0, 12, 0);
         Nator.focusable(row, 8);
         row.setMinimumHeight(Nator.px(context, 40));
-        TextView box = Nator.icon(context, "check", 14, 0xFF002F65);
+        TextView box = Nator.icon(context, "check", 14, Nator.CONTROL_ON_PRIMARY);
         row.addView(box, Nator.margins(context, Nator.size(context, 18, 18), 0, 0, 12, 0));
         TextView label = Nator.line(context, "", 14, Nator.W500, Nator.ON_SURFACE_VARIANT);
         label.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -111,12 +111,12 @@ final class CheckRowAdapter extends RecyclerView.Adapter<CheckRowAdapter.Holder>
         holder.box.setText(row.state == State.ON ? Nator.glyph("check") : row.state == State.PARTIAL ? Nator.glyph("remove") : "");
         holder.box.setBackground(row.state == State.OFF
                 ? Nator.roundedStroke(context, 0, 2, 2, Nator.ON_SURFACE_VARIANT)
-                : Nator.rounded(context, 0xFFABC7FF, 2));
+                : Nator.rounded(context, Nator.CONTROL_PRIMARY, 2));
         boolean selected = row.key.equals(selectedKey);
         holder.itemView.setBackground(Nator.states(
                 selected ? Nator.rounded(context, Nator.SELECTION_SURFACE, 8) : new GradientDrawable(),
                 Nator.rounded(context, selected ? Nator.SELECTION_SURFACE_STRONG : Nator.HOVER_OVERLAY, 8)));
-        holder.label.setTextColor(selected ? Nator.SELECTION : Nator.ON_SURFACE_VARIANT);
+        holder.label.setTextColor(selected ? Nator.SELECTION_TEXT : Nator.ON_SURFACE_VARIANT);
         holder.itemView.setOnClickListener(v -> {
             int at = holder.getBindingAdapterPosition();
             if (at >= 0) {

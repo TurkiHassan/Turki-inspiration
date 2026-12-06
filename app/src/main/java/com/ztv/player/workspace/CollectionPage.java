@@ -175,9 +175,9 @@ public final class CollectionPage extends Page {
             }
             boolean all = i > 0;
             boolean active = all == allPlaylists;
-            child.setBackgroundColor(active ? 0xFF3E4759 : child.isFocused() ? Nator.HOVER_OVERLAY : 0);
+            child.setBackgroundColor(active ? Nator.SELECTION_SURFACE : child.isFocused() ? Nator.HOVER_OVERLAY : 0);
             for (TextView view : (TextView[]) child.getTag()) {
-                view.setTextColor(active ? 0xFFDAE2F9 : Nator.ON_SURFACE);
+                view.setTextColor(active ? Nator.SELECTION_TEXT : Nator.ON_SURFACE);
             }
         }
     }
@@ -225,7 +225,7 @@ public final class CollectionPage extends Page {
 
     private void confirmClear() {
         LinearLayout card = Nator.column(context);
-        card.setBackground(Nator.rounded(context, 0xFF121316, 28));
+        card.setBackground(Nator.rounded(context, Nator.DIALOG_BG, 28));
         Nator.pad(card, 24, 24, 24, 18);
         card.addView(Nator.text(context, kind == Kind.FAVORITES ? Tr.t("Clear favorites?", "مسح المفضلة؟") : Tr.t("Clear recently viewed?", "مسح «شوهد مؤخرًا»؟"), 20, Nator.W600, Nator.HEADING));
         card.addView(Nator.text(context, Tr.t("This removes every item from this list.", "سيُحذف كل ما في هذه القائمة."), 13.5f, Nator.W400, Nator.BODY),

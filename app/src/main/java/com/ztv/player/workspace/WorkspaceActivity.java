@@ -128,6 +128,8 @@ public final class WorkspaceActivity extends Activity {
         Nator.init(this);
         enableImmersiveMode();
         settings = new SettingsStore(this);
+        Nator.applyTheme(settings.appTheme());
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Nator.SHELL_BG));
         Tr.setArabic("ar".equals(settings.appLanguage()));
         serverConfig = new ServerConfigStore(this);
         prefs = new WorkspacePrefs(this);
@@ -262,6 +264,21 @@ public final class WorkspaceActivity extends Activity {
         }
         settings.setAppLanguage(language);
         getIntent().putExtra(EXTRA_SECTION, Page.Section.SETTINGS.name());
+        getIntent().putExtra(EXTRA_SETTINGS_SECTION, "general");
+        recreate();
+    }
+
+    /** Settings › Appearance › Theme: saves the palette and rebuilds the workspace cleanly. */
+    void switchTheme(String themeId) {
+        String normalized = ThemePalette.normalizeId(themeId);
+        if (normalized.equals(settings.appTheme())) {
+            return;
+        }
+        settings.setAppTheme(normalized);
+        Nator.applyTheme(normalized);
+        getIntent().putExtra(EXTRA_SECTION, Page.Section.SETTINGS.name());
+        getIntent().putExtra(EXTRA_SETTINGS_SECTION, "appearance");
+        getIntent().putExtra(EXTRA_SETTINGS_FOCUS, "theme-" + normalized);
         recreate();
     }
 
@@ -528,6 +545,8 @@ public final class WorkspaceActivity extends Activity {
 
     /** Launch extra `ztv.section` (e.g. VOD, LIVE) opens that section directly. */
     static final String EXTRA_SECTION = "ztv.section";
+    static final String EXTRA_SETTINGS_SECTION = "ztv.settings_section";
+    static final String EXTRA_SETTINGS_FOCUS = "ztv.settings_focus";
 
     private void openStartPage() {
         Page.Section section = Page.Section.DASHBOARD;
@@ -594,9 +613,16 @@ public final class WorkspaceActivity extends Activity {
             case SEARCH:
                 page = new SearchPage(this);
                 break;
-            case SETTINGS:
-                page = new SettingsPage(this);
+            case SETTINGS: {
+                String settingsSection = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_SETTINGS_SECTION);
+                String settingsFocus = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_SETTINGS_FOCUS);
+                if (getIntent() != null) {
+                    getIntent().removeExtra(EXTRA_SETTINGS_SECTION);
+                    getIntent().removeExtra(EXTRA_SETTINGS_FOCUS);
+                }
+                page = new SettingsPage(this, settingsSection, settingsFocus);
                 break;
+            }
             case DASHBOARD:
             default:
                 page = new DashboardPage(this);
@@ -1333,7 +1359,7 @@ public final class WorkspaceActivity extends Activity {
             return true;
         });
         searchInput.setOnFocusChangeListener((v, focused) -> searchField.setBackground(Nator.roundedStroke(this,
-                focused ? Nator.alpha(0xFFFFFFFF, 0.08f) : Nator.SEARCH_BG, 10, focused ? 1.5f : 1,
+                focused ? Nator.HOVER_OVERLAY : Nator.SEARCH_BG, 10, focused ? 1.5f : 1,
                 focused ? Nator.FOCUS_RING : Nator.SEARCH_BORDER)));
         searchField.addView(searchInput, new LinearLayout.LayoutParams(0, -1, 1f));
 
@@ -1375,7 +1401,7 @@ public final class WorkspaceActivity extends Activity {
     /** Shows {@code card} centered over a 60% scrim; Back dismisses. */
     public void showDialog(View card, float cssWidth, Runnable onDismiss) {
         FrameLayout scrim = new FrameLayout(this);
-        scrim.setBackgroundColor(0x99000000);
+        scrim.setBackgroundColor(Nator.SCRIM);
         scrim.setClickable(true);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(Nator.px(this, cssWidth), -2, Gravity.CENTER);
         scrim.addView(card, params);
@@ -1453,7 +1479,7 @@ public final class WorkspaceActivity extends Activity {
     /** Builds a mat-menu panel; each entry is {label, icon-or-null, checked?}. */
     public LinearLayout menuPanel() {
         LinearLayout menu = Nator.column(this);
-        menu.setBackground(Nator.rounded(this, Nator.MENU_BG, 12));
+        menu.setBackground(Nator.roundedStroke(this, Nator.MENU_BG, 12, 1, Nator.CARD_BORDER));
         Nator.pad(menu, 8, 8, 8, 8);
         menu.setMinimumWidth(Nator.px(this, 112 * 2));
         return menu;
@@ -1462,10 +1488,10 @@ public final class WorkspaceActivity extends Activity {
     public View menuItem(LinearLayout menu, String label, String icon, boolean checked, Runnable action) {
         LinearLayout item = Nator.row(this);
         Nator.pad(item, 16, 0, 16, 0);
-        // Focus = white ring + lifted fill; "checked" (e.g. the active playlist) = blue icon and check,
+        // Focus = focus ring + lifted fill; "checked" (e.g. the active playlist) = accent icon and check,
         // so the two never look alike on the TV.
         Nator.focusable(item, 8);
-        item.setBackground(Nator.states(new GradientDrawable(), Nator.rounded(this, 0x1FFFFFFF, 8)));
+        item.setBackground(Nator.states(new GradientDrawable(), Nator.rounded(this, Nator.HOVER_OVERLAY, 8)));
         if (icon != null) {
             item.addView(Nator.icon(this, icon, 24, checked ? Nator.SELECTION : Nator.ON_SURFACE_VARIANT), Nator.margins(this, Nator.size(this, 24, 24), 0, 0, 16, 0));
         }
@@ -1485,8 +1511,8 @@ public final class WorkspaceActivity extends Activity {
     /** Material snack bar, bottom center, auto-hides after 3s. */
     public void snack(String message) {
         if (snack == null) {
-            snack = Nator.text(this, "", 14, Nator.W400, 0xFF2F3033);
-            snack.setBackground(Nator.rounded(this, 0xFFE3E2E6, 4));
+            snack = Nator.text(this, "", 14, Nator.W400, Nator.SNACK_FG);
+            snack.setBackground(Nator.rounded(this, Nator.SNACK_BG, 4));
             Nator.pad(snack, 16, 14, 16, 14);
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             params.bottomMargin = Nator.px(this, 24);
@@ -1584,24 +1610,24 @@ public final class WorkspaceActivity extends Activity {
 
     /** Material text button (dialog actions). */
     public TextView dialogTextButton(String label, Runnable action) {
-        TextView button = Nator.text(this, label, 14, Nator.W500, 0xFFABC7FF);
+        TextView button = Nator.text(this, label, 14, Nator.W500, Nator.CONTROL_PRIMARY);
         button.setGravity(Gravity.CENTER);
         Nator.pad(button, 12, 0, 12, 0);
         button.setMinHeight(Nator.px(this, 40));
         Nator.focusable(button, 999);
-        button.setBackground(Nator.states(new GradientDrawable(), Nator.pill(this, Nator.alpha(0xFFABC7FF, 0.12f))));
+        button.setBackground(Nator.states(new GradientDrawable(), Nator.pill(this, Nator.alpha(Nator.CONTROL_PRIMARY, 0.12f))));
         button.setOnClickListener(v -> action.run());
         return button;
     }
 
     /** Material filled (unelevated) button. */
     public TextView dialogFilledButton(String label, Runnable action) {
-        TextView button = Nator.text(this, label, 14, Nator.W500, 0xFF002F65);
+        TextView button = Nator.text(this, label, 14, Nator.W500, Nator.CONTROL_ON_PRIMARY);
         button.setGravity(Gravity.CENTER);
         Nator.pad(button, 24, 0, 24, 0);
         button.setMinHeight(Nator.px(this, 40));
         Nator.focusable(button, 999);
-        button.setBackground(Nator.states(Nator.pill(this, 0xFFABC7FF), Nator.pill(this, 0xFFC4D7FF)));
+        button.setBackground(Nator.states(Nator.pill(this, Nator.CONTROL_PRIMARY), Nator.pill(this, Nator.CONTROL_PRIMARY_HOVER)));
         button.setOnClickListener(v -> action.run());
         return button;
     }

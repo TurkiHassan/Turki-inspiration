@@ -49,7 +49,7 @@ final class AddPlaylistDialog {
     void show() {
         ScrollView scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.setBackground(Nator.rounded(context, 0xFF121316, 28));
+        scroll.setBackground(Nator.rounded(context, Nator.DIALOG_BG, 28));
         LinearLayout card = Nator.column(context);
         Nator.pad(card, 24, 20, 24, 20);
         scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
@@ -146,8 +146,8 @@ final class AddPlaylistDialog {
     /** Outlined Material field: 1px outline, focused = 2px selection outline. */
     private View fieldBox(EditText edit) {
         FrameLayout box = new FrameLayout(context);
-        GradientDrawable rest = Nator.roundedStroke(context, 0xF52C313D, 10, 1, Nator.OUTLINE);
-        GradientDrawable focused = Nator.roundedStroke(context, 0xFF323846, 10, 3, Nator.FOCUS_RING);
+        GradientDrawable rest = Nator.roundedStroke(context, Nator.SEGMENTED_BG, 10, 1, Nator.OUTLINE);
+        GradientDrawable focused = Nator.roundedStroke(context, Nator.CARD_HOVER_BG, 10, 3, Nator.FOCUS_RING);
         box.setBackground(rest);
         edit.setOnFocusChangeListener((v, hasFocus) -> box.setBackground(hasFocus ? focused : rest));
         box.addView(edit, new FrameLayout.LayoutParams(-1, -1));

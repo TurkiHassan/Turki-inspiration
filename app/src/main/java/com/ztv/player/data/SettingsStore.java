@@ -30,6 +30,7 @@ public final class SettingsStore {
     private static final String KEY_AUDIO_DELAY_MS = "audio_delay_ms";
     private static final String KEY_VOICE_LANGUAGE = "voice_language";
     private static final String KEY_APP_LANGUAGE = "app_language";
+    private static final String KEY_APP_THEME = "app_theme";
     private static final String KEY_SCREEN_EDGES = "screen_edges";
     private static final String KEY_HIDDEN_SECTIONS_PREFIX = "hidden_sections_";
     private static final String KEY_DETAIL_ORDER = "detail_button_order";
@@ -207,6 +208,17 @@ public final class SettingsStore {
 
     public void setAppLanguage(String language) {
         preferences.edit().putString(KEY_APP_LANGUAGE, "ar".equals(language) ? "ar" : "en").apply();
+    }
+
+    /** One of ThemePalette's six ids (dark, light, cream, mocha, night_owl, black_oled). */
+    public String appTheme() {
+        return com.ztv.player.workspace.ThemePalette.normalizeId(
+                preferences.getString(KEY_APP_THEME, com.ztv.player.workspace.ThemePalette.DARK_ID));
+    }
+
+    public void setAppTheme(String themeId) {
+        preferences.edit().putString(KEY_APP_THEME,
+                com.ztv.player.workspace.ThemePalette.normalizeId(themeId)).apply();
     }
 
     public String audioDecoder() {

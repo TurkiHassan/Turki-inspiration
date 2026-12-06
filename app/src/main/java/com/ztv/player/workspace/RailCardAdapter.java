@@ -121,7 +121,7 @@ public final class RailCardAdapter extends RecyclerView.Adapter<RailCardAdapter.
 
             FrameLayout art = new FrameLayout(context);
             float radius = 12;
-            art.setBackground(Nator.roundedStroke(context, channels ? Nator.THUMB_BG : Nator.WIDGET_BG, radius, 1, 0x0DFFFFFF));
+            art.setBackground(Nator.roundedStroke(context, channels ? Nator.THUMB_BG : Nator.WIDGET_BG, radius, 1, Nator.CARD_BORDER));
             art.setClipToOutline(true);
             image = new ImageView(context);
             image.setScaleType(channels ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);

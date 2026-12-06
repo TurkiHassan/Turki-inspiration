@@ -318,7 +318,7 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
 
         LinearLayout content = Nator.column(context);
         Nator.pad(content, 28, 0, 28, 30);
-        heroEyebrow = Nator.line(context, "", 11, Nator.W600, 0xFFBBBFCA);
+        heroEyebrow = Nator.line(context, "", 11, Nator.W600, Nator.EYEBROW);
         heroEyebrow.setLetterSpacing(0.14f);
         content.addView(heroEyebrow);
         heroTitle = Nator.text(context, "", 43.52f, Nator.W700, Nator.HEADING);
@@ -326,7 +326,7 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         heroTitle.setMaxWidth(Nator.px(context, 700));
         heroTitle.setEllipsize(TextUtils.TruncateAt.END);
         content.addView(heroTitle, Nator.margins(context, Nator.wrap(), 0, 12, 0, 0));
-        heroPill = Nator.metaChip(context, "", 0xFFBBBFCA, Nator.W500);
+        heroPill = Nator.metaChip(context, "", Nator.EYEBROW, Nator.W500);
         content.addView(heroPill, Nator.margins(context, Nator.wrap(), 0, 10, 0, 0));
         LinearLayout buttons = Nator.row(context);
         heroButton = Widgets.lightPrimary(context, "info", Tr.t("Details", "التفاصيل"), null, this::openSlide);
@@ -555,11 +555,11 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
                 Nator.margins(context, Nator.matchWidth(), 2, railsColumn.getChildCount() == 0 ? 14 : 30, 0, 12));
         LinearLayout tile = Nator.column(context);
         FrameLayout art = new FrameLayout(context);
-        GradientDrawable artBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF27314A, 0xFF1A1F2B});
+        GradientDrawable artBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Nator.WIDGET_HEADER_BG, Nator.WIDGET_BG});
         artBg.setCornerRadius(Nator.fpx(context, 12));
-        artBg.setStroke(Math.max(1, Nator.px(context, 1)), 0x0DFFFFFF);
+        artBg.setStroke(Math.max(1, Nator.px(context, 1)), Nator.CARD_BORDER);
         art.setBackground(artBg);
-        art.addView(Nator.icon(context, "cloud", 44, 0xFF5B8BD9), new FrameLayout.LayoutParams(-1, -1));
+        art.addView(Nator.icon(context, "cloud", 44, Nator.SELECTION), new FrameLayout.LayoutParams(-1, -1));
         art.addView(Nator.icon(context, "more_vert", 18, Nator.ON_SURFACE_VARIANT),
                 new FrameLayout.LayoutParams(Nator.px(context, 28), Nator.px(context, 28), Gravity.TOP | Gravity.END));
         tile.addView(art, Nator.size(context, 170, 96));

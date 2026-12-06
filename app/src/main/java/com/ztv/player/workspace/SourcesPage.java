@@ -260,7 +260,7 @@ public final class SourcesPage extends Page {
 
     private void confirmDelete(PlaylistIndex.Entry entry) {
         LinearLayout card = Nator.column(context);
-        card.setBackground(Nator.rounded(context, 0xFF121316, 28));
+        card.setBackground(Nator.rounded(context, Nator.DIALOG_BG, 28));
         Nator.pad(card, 24, 24, 24, 18);
         card.addView(Nator.text(context, Tr.t("Delete playlist?", "حذف الاشتراك؟"), 20, Nator.W600, Nator.HEADING));
         boolean last = host.playlistEntries().size() <= 1;

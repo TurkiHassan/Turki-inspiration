@@ -237,12 +237,12 @@ public final class SearchPage extends Page implements Catalog.LibraryListener {
         Nator.pad(row, 6, 6, 8, 6);
         Nator.focusable(row, 8);
         row.setBackground(Nator.states(new GradientDrawable(), Nator.rounded(context, Nator.HOVER_OVERLAY, 8)));
-        TextView box = Nator.icon(context, "check", 14, 0xFF002F65);
+        TextView box = Nator.icon(context, "check", 14, Nator.CONTROL_ON_PRIMARY);
         row.addView(box, Nator.margins(context, Nator.size(context, 18, 18), 0, 0, 10, 0));
         row.addView(Nator.text(context, label, 14, Nator.W400, Nator.ON_SURFACE));
         Runnable style = () -> {
             boolean on = type == null ? visibleOnly : Boolean.TRUE.equals(enabled.get(type));
-            box.setBackground(on ? Nator.rounded(context, 0xFFABC7FF, 2) : Nator.roundedStroke(context, 0, 2, 2, Nator.ON_SURFACE_VARIANT));
+            box.setBackground(on ? Nator.rounded(context, Nator.CONTROL_PRIMARY, 2) : Nator.roundedStroke(context, 0, 2, 2, Nator.ON_SURFACE_VARIANT));
             box.setText(on ? Nator.glyph("check") : "");
         };
         style.run();

@@ -66,6 +66,7 @@ public final class BackupManager {
         settings.put("audioDelayMs", settingsStore.audioDelayMs());
         settings.put("recentChannelsCount", settingsStore.recentChannelsCount());
         settings.put("dimUpcomingProgram", settingsStore.dimUpcomingProgram());
+        settings.put("appTheme", settingsStore.appTheme());
         settings.put("detailButtonOrder", new JSONArray(settingsStore.detailButtonOrder()));
         settings.put("hiddenDetailButtons", new JSONArray(settingsStore.hiddenDetailButtons()));
         JSONObject hiddenSections = new JSONObject();
@@ -124,6 +125,9 @@ public final class BackupManager {
             settingsStore.setAudioDelayMs(AudioDelayPolicy.parse(String.valueOf(settings.optInt("audioDelayMs", 0))));
             settingsStore.setRecentChannelsCount(settings.optInt("recentChannelsCount", SettingsStore.DEFAULT_RECENT_COUNT));
             settingsStore.setDimUpcomingProgram(settings.optBoolean("dimUpcomingProgram", true));
+            if (settings.has("appTheme")) {
+                settingsStore.setAppTheme(settings.optString("appTheme", com.ztv.player.workspace.ThemePalette.DARK_ID));
+            }
             settingsStore.setDetailButtonOrder(toStringList(settings.optJSONArray("detailButtonOrder")));
             settingsStore.setHiddenDetailButtons(toStringSet(settings.optJSONArray("hiddenDetailButtons")));
             JSONObject hiddenSections = settings.optJSONObject("hiddenSections");

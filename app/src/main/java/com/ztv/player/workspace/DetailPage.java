@@ -594,7 +594,7 @@ public final class DetailPage extends Page {
             TextView avatar = Nator.text(context, initials(person[0]), 18, Nator.W600, Nator.BODY);
             avatar.setGravity(Gravity.CENTER);
             GradientDrawable circle = Nator.oval(Nator.WIDGET_BG);
-            circle.setStroke(Math.max(1, Nator.px(context, 1)), 0x24FFFFFF);
+            circle.setStroke(Math.max(1, Nator.px(context, 1)), Nator.SEPARATOR);
             avatar.setBackground(circle);
             cell.addView(avatar, Nator.size(context, 72, 72));
             TextView name = Nator.line(context, person[0], 12.5f, Nator.W400, Nator.HEADING);
@@ -707,7 +707,7 @@ public final class DetailPage extends Page {
             Nator.pad(row, 8, 10, 12, 10);
             row.addView(Widgets.skeletonBar(context, 20, 12), Nator.margins(context, Nator.wrap(), 8, 0, 24, 0));
             View thumb = new View(context);
-            thumb.setBackground(Nator.rounded(context, Nator.alpha(0xFFE6E1E5, 0.08f), 6));
+            thumb.setBackground(Nator.rounded(context, Nator.alpha(Nator.ON_SURFACE, 0.08f), 6));
             row.addView(thumb, Nator.margins(context, Nator.size(context, 168, 95), 0, 0, 16, 0));
             LinearLayout texts = Nator.column(context);
             texts.addView(Widgets.skeletonBar(context, 180, 12));
@@ -830,7 +830,7 @@ public final class DetailPage extends Page {
             boolean active = (i == 0) == episodeGrid;
             FrameLayout button = new FrameLayout(context);
             button.setBackground(Nator.states(active ? Nator.rounded(context, Nator.GHOST_BG, 6) : new GradientDrawable(),
-                    Nator.rounded(context, Nator.alpha(0xFFE6E1E5, 0.2f), 6)));
+                    Nator.rounded(context, Nator.GHOST_HOVER_BG, 6)));
             Nator.focusable(button, 6);
             button.addView(Nator.icon(context, icons[i], 16, active ? Nator.HEADING : Nator.EYEBROW), new FrameLayout.LayoutParams(-1, -1));
             boolean grid = i == 0;
@@ -856,7 +856,7 @@ public final class DetailPage extends Page {
         row.addView(index, Nator.margins(context, Nator.size(context, 36, -2), 0, 0, 16, 0));
 
         FrameLayout thumb = new FrameLayout(context);
-        thumb.setBackground(Nator.roundedStroke(context, Nator.alpha(0xFFE6E1E5, 0.08f), 6, 1, Nator.alpha(0xFFE6E1E5, 0.12f)));
+        thumb.setBackground(Nator.roundedStroke(context, Nator.alpha(Nator.ON_SURFACE, 0.08f), 6, 1, Nator.CARD_BORDER));
         thumb.setClipToOutline(true);
         ImageView image = new ImageView(context);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -868,7 +868,7 @@ public final class DetailPage extends Page {
         thumb.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout disc = new FrameLayout(context);
         disc.setBackground(Nator.oval(0xF2F2F4F8));
-        disc.addView(Nator.icon(context, "play_arrow", 18, Nator.CTA_FG), new FrameLayout.LayoutParams(-1, -1));
+        disc.addView(Nator.icon(context, "play_arrow", 18, 0xFF0A0E14), new FrameLayout.LayoutParams(-1, -1));
         thumb.addView(disc, new FrameLayout.LayoutParams(Nator.px(context, 34), Nator.px(context, 34), Gravity.CENTER));
         WatchProgressStore.EntrySnapshot snapshot = host.progress.snapshot(XtreamContentType.EPISODE, episode.id());
         if (snapshot != null && snapshot.progressPercent() > 0) {
@@ -891,7 +891,7 @@ public final class DetailPage extends Page {
         }
         texts.addView(titleLine);
         if (!meta.plot.isEmpty()) {
-            TextView plot = Nator.text(context, meta.plot, 12.5f, Nator.W400, 0xFFB5BBCB);
+            TextView plot = Nator.text(context, meta.plot, 12.5f, Nator.W400, Nator.DESCRIPTION);
             plot.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
             Nator.lineHeight(plot, 18.1f);
             plot.setMaxLines(2);
@@ -924,7 +924,7 @@ public final class DetailPage extends Page {
             card.setBackground(Nator.states(new GradientDrawable(), Nator.rounded(context, Nator.WIDGET_BG, 8)));
             Nator.pad(card, 4, 4, 4, 8);
             FrameLayout thumb = new FrameLayout(context);
-            thumb.setBackground(Nator.rounded(context, Nator.alpha(0xFFE6E1E5, 0.08f), 6));
+            thumb.setBackground(Nator.rounded(context, Nator.alpha(Nator.ON_SURFACE, 0.08f), 6));
             thumb.setClipToOutline(true);
             ImageView image = new ImageView(context);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);

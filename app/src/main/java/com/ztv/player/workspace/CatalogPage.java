@@ -660,8 +660,8 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
             LinearLayout chips = Nator.row(context);
             LinearLayout sortChip = Nator.row(context);
             sortChip.setBackground(Nator.states(
-                    Nator.roundedStroke(context, Nator.REFINE_BG, 999, 1, 0x0FFFFFFF),
-                    Nator.roundedStroke(context, Nator.CARD_HOVER_BG, 999, 1, 0x1FFFFFFF)));
+                    Nator.roundedStroke(context, Nator.REFINE_BG, 999, 1, Nator.CARD_BORDER),
+                    Nator.roundedStroke(context, Nator.CARD_HOVER_BG, 999, 1, Nator.SEPARATOR)));
             Nator.pad(sortChip, 10, 0, 12, 0);
             Nator.focusable(sortChip, 999);
             sortChip.addView(Nator.icon(context, "sort", 18, Nator.ON_SURFACE_VARIANT), Nator.margins(context, Nator.size(context, 18, 18), 0, 0, 6, 0));
@@ -669,7 +669,7 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
             sortChip.addView(sortChipLabel);
             sortChip.setOnClickListener(v -> showRefine(v));
             chips.addView(sortChip, Nator.size(context, -2, 34));
-            ratingChip = Nator.text(context, "", 12.48f, Nator.W600, Nator.SELECTION);
+            ratingChip = Nator.text(context, "", 12.48f, Nator.W600, Nator.SELECTION_TEXT);
             ratingChip.setGravity(Gravity.CENTER);
             ratingChip.setBackground(Nator.selection(context, 999));
             Nator.pad(ratingChip, 12, 0, 12, 0);
@@ -683,8 +683,8 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
             chips.addView(Nator.spacer(context));
             LinearLayout refine = Nator.row(context);
             refine.setBackground(Nator.states(
-                    Nator.roundedStroke(context, 0, 999, 1, 0x14FFFFFF),
-                    Nator.roundedStroke(context, Nator.HOVER_OVERLAY, 999, 1, 0x29FFFFFF)));
+                    Nator.roundedStroke(context, 0, 999, 1, Nator.CARD_BORDER),
+                    Nator.roundedStroke(context, Nator.HOVER_OVERLAY, 999, 1, Nator.SEPARATOR)));
             Nator.pad(refine, 13, 0, 16, 0);
             Nator.focusable(refine, 999);
             refine.addView(Nator.icon(context, "tune", 18, Nator.ON_SURFACE), Nator.margins(context, Nator.size(context, 18, 18), 0, 0, 8, 0));
@@ -833,7 +833,7 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
         liveLayout.setGravity(Gravity.TOP);
 
         channelSidebar = Nator.column(context);
-        channelSidebar.setBackgroundColor(0xFF1A1F2B);
+        channelSidebar.setBackgroundColor(Nator.SIDEBAR_BG);
         LinearLayout header = Nator.row(context);
         header.setBackgroundColor(Nator.WIDGET_HEADER_BG);
         Nator.pad(header, 12, 0, 8, 0);

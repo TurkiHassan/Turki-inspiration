@@ -41,52 +41,60 @@ public final class Nator {
     /** dp per IPTVnator CSS pixel (1280 css px -> 960 dp). */
     public static final float K = 0.75f;
 
-    // ─── Surfaces (dark theme tokens) ────────────────────────────────────────
-    public static final int SHELL_BG = 0xFF0D0F12;
-    public static final int RAIL_BG = 0xFF111318;
-    public static final int HEADER_BG = 0xFF111318;
-    public static final int CONTENT_BG = 0xFF161A22;
-    public static final int WIDGET_BG = 0xFF1E2330;
-    public static final int WIDGET_HEADER_BG = 0xFF232840;
-    public static final int CARD_HOVER_BG = 0xFF252B3A;
-    public static final int THUMB_BG = 0xFF292A2C;
-    public static final int REFINE_BG = 0xFF1F2022;
-    public static final int MENU_BG = 0xFF272A31;
+    // ─── Surfaces (synced from active ThemePalette) ──────────────────────────
+    public static int SHELL_BG = ThemePalette.DARK.shellBg;
+    public static int RAIL_BG = ThemePalette.DARK.railBg;
+    public static int HEADER_BG = ThemePalette.DARK.headerBg;
+    public static int CONTENT_BG = ThemePalette.DARK.contentBg;
+    public static int WIDGET_BG = ThemePalette.DARK.widgetBg;
+    public static int WIDGET_HEADER_BG = ThemePalette.DARK.widgetHeaderBg;
+    public static int CARD_HOVER_BG = ThemePalette.DARK.cardHoverBg;
+    public static int THUMB_BG = ThemePalette.DARK.thumbBg;
+    public static int REFINE_BG = ThemePalette.DARK.refineBg;
+    public static int MENU_BG = ThemePalette.DARK.menuBg;
+    public static int DIALOG_BG = ThemePalette.DARK.dialogBg;
+    public static int SIDEBAR_BG = ThemePalette.DARK.sidebarBg;
+    public static int SEGMENTED_BG = ThemePalette.DARK.segmentedBg;
 
     // ─── Text ───────────────────────────────────────────────────────────────
-    public static final int ON_SURFACE = 0xFFE3E2E6;
-    public static final int ON_SURFACE_VARIANT = 0xFFE0E2EC;
-    public static final int HEADING = 0xFFD8DCE8;
-    public static final int BODY = 0xFF8B93A8;
-    public static final int MUTED = 0xFF808AA2;
-    public static final int EYEBROW = 0xFF8D96B4;
-    public static final int DESCRIPTION = 0xFFC7CCDA;
+    public static int ON_SURFACE = ThemePalette.DARK.onSurface;
+    public static int ON_SURFACE_VARIANT = ThemePalette.DARK.onSurfaceVariant;
+    public static int HEADING = ThemePalette.DARK.heading;
+    public static int BODY = ThemePalette.DARK.body;
+    public static int MUTED = ThemePalette.DARK.muted;
+    public static int EYEBROW = ThemePalette.DARK.eyebrow;
+    public static int DESCRIPTION = ThemePalette.DARK.description;
 
     // ─── Selection / focus ──────────────────────────────────────────────────
-    public static final int SELECTION = 0xFF78ADFF;
-    public static final int SELECTION_ON = 0xFF071225;
-    public static final int SELECTION_SURFACE = alpha(SELECTION, 0.18f);
-    public static final int SELECTION_SURFACE_STRONG = alpha(SELECTION, 0.28f);
-    public static final int SELECTION_BORDER = alpha(SELECTION, 0.62f);
-    public static final int SELECTION_GLOW = alpha(SELECTION, 0.44f);
-    /** White, so the remote's position never looks like the blue "selected" state. */
-    public static final int FOCUS_RING = 0xFFF5F7FC;
-    public static final int HOVER_OVERLAY = 0x14FFFFFF;
+    public static int SELECTION = ThemePalette.DARK.selection;
+    public static int SELECTION_TEXT = ThemePalette.DARK.selectionText;
+    public static int SELECTION_ON = ThemePalette.DARK.selectionOn;
+    public static int SELECTION_SURFACE = ThemePalette.DARK.selectionSurface;
+    public static int SELECTION_SURFACE_STRONG = ThemePalette.DARK.selectionSurfaceStrong;
+    public static int SELECTION_BORDER = ThemePalette.DARK.selectionBorder;
+    public static int SELECTION_GLOW = ThemePalette.DARK.selectionGlow;
+    /** High-contrast focus ring so the remote's position stays distinct from selection. */
+    public static int FOCUS_RING = ThemePalette.DARK.focusRing;
+    public static int FOCUS_RING_INNER = ThemePalette.DARK.focusRingInner;
+    public static int HOVER_OVERLAY = ThemePalette.DARK.hoverOverlay;
 
     // ─── Lines ──────────────────────────────────────────────────────────────
-    public static final int SEPARATOR = 0x24FFFFFF;
-    public static final int OUTLINE_VARIANT = 0xFF44474E;
-    public static final int OUTLINE = 0xFF8E9099;
-    public static final int SEARCH_BG = 0x0DFFFFFF;
-    public static final int SEARCH_BORDER = 0x17FFFFFF;
+    public static int SEPARATOR = ThemePalette.DARK.separator;
+    public static int CARD_BORDER = ThemePalette.DARK.cardBorder;
+    public static int ROW_DIVIDER = ThemePalette.DARK.rowDivider;
+    public static int OUTLINE_VARIANT = ThemePalette.DARK.outlineVariant;
+    public static int OUTLINE = ThemePalette.DARK.outline;
+    public static int SEARCH_BG = ThemePalette.DARK.searchBg;
+    public static int SEARCH_BORDER = ThemePalette.DARK.searchBorder;
 
-    // ─── Accents ────────────────────────────────────────────────────────────
+    // ─── Accents & controls ─────────────────────────────────────────────────
     public static final int RATING_GREEN = 0xFF4ADE80;
-    public static final int RATING_GOLD = 0xFFFFCF5C;
-    public static final int CTA_BG = 0xFFF2F4F8;
-    public static final int CTA_FG = 0xFF0A0E14;
-    public static final int CTA_META = 0xFF5A6274;
-    public static final int LIVE_COLOR = 0xFFFF8F8F;
+    public static int RATING_GOLD = ThemePalette.DARK.ratingGold;
+    public static int CTA_BG = ThemePalette.DARK.ctaBg;
+    public static int CTA_FG = ThemePalette.DARK.ctaFg;
+    public static int CTA_HOVER_BG = ThemePalette.DARK.ctaHoverBg;
+    public static int CTA_META = ThemePalette.DARK.ctaMeta;
+    public static int LIVE_COLOR = ThemePalette.DARK.liveColor;
     public static final int LIVE_BADGE = 0xFFD32F2F;
     public static final int PLAYER_ACCENT = 0xFF3474E8;
     public static final int PLAYER_TEXT = 0xFFE7ECF3;
@@ -94,14 +102,26 @@ public final class Nator {
     public static final int TYPE_MOVIE = 0xFF42A5F5;
     public static final int TYPE_SERIES = 0xFFAB47BC;
     public static final int TYPE_LIVE = 0xFFEF5350;
-    public static final int BADGE_TEXT = 0xFF808AA2;
-    public static final int BADGE_BG = alpha(0xFF5C6478, 0.18f);
-    public static final int CHIP_BG = alpha(0xFF292A2C, 0.76f);
-    public static final int META_CHIP_BG = alpha(0xFFE6E1E5, 0.10f);
-    public static final int GHOST_BG = alpha(0xFFE6E1E5, 0.12f);
-    public static final int GHOST_BORDER = alpha(0xFFE6E1E5, 0.14f);
-    public static final int SUCCESS = 0xFF4ADE80;
-    public static final int ERROR = 0xFFFFB4AB;
+    public static int BADGE_TEXT = ThemePalette.DARK.badgeText;
+    public static int BADGE_BG = ThemePalette.DARK.badgeBg;
+    public static int CHIP_BG = ThemePalette.DARK.chipBg;
+    public static int META_CHIP_BG = ThemePalette.DARK.metaChipBg;
+    public static int GHOST_BG = ThemePalette.DARK.ghostBg;
+    public static int GHOST_BORDER = ThemePalette.DARK.ghostBorder;
+    public static int GHOST_HOVER_BG = ThemePalette.DARK.ghostHoverBg;
+    public static int GHOST_HOVER_BORDER = ThemePalette.DARK.ghostHoverBorder;
+    public static int CONTROL_PRIMARY = ThemePalette.DARK.controlPrimary;
+    public static int CONTROL_ON_PRIMARY = ThemePalette.DARK.controlOnPrimary;
+    public static int CONTROL_PRIMARY_HOVER = ThemePalette.DARK.controlPrimaryHover;
+    public static int TOGGLE_OFF_BG = ThemePalette.DARK.toggleOffBg;
+    public static int SNACK_BG = ThemePalette.DARK.snackBg;
+    public static int SNACK_FG = ThemePalette.DARK.snackFg;
+    public static int SCRIM = ThemePalette.DARK.scrim;
+    public static int SUCCESS = ThemePalette.DARK.success;
+    public static int ERROR = ThemePalette.DARK.error;
+    public static boolean IS_LIGHT = ThemePalette.DARK.light;
+
+    private static ThemePalette activeTheme = ThemePalette.DARK;
 
     // ─── Typography ─────────────────────────────────────────────────────────
     /** Smallest text size (CSS px): anything smaller is unreadable from the sofa on a 1080p TV. */
@@ -120,6 +140,77 @@ public final class Nator {
     private static final Map<String, String> ICON_GLYPHS = new HashMap<>();
 
     private Nator() {
+    }
+
+    public static ThemePalette currentTheme() {
+        return activeTheme;
+    }
+
+    /** Applies one of IPTVnator v0.25.0's six theme palettes to all design tokens. */
+    public static void applyTheme(String themeId) {
+        ThemePalette palette = ThemePalette.byId(themeId);
+        activeTheme = palette;
+        IS_LIGHT = palette.light;
+        SHELL_BG = palette.shellBg;
+        RAIL_BG = palette.railBg;
+        HEADER_BG = palette.headerBg;
+        CONTENT_BG = palette.contentBg;
+        WIDGET_BG = palette.widgetBg;
+        WIDGET_HEADER_BG = palette.widgetHeaderBg;
+        CARD_HOVER_BG = palette.cardHoverBg;
+        THUMB_BG = palette.thumbBg;
+        REFINE_BG = palette.refineBg;
+        MENU_BG = palette.menuBg;
+        DIALOG_BG = palette.dialogBg;
+        SIDEBAR_BG = palette.sidebarBg;
+        SEGMENTED_BG = palette.segmentedBg;
+        ON_SURFACE = palette.onSurface;
+        ON_SURFACE_VARIANT = palette.onSurfaceVariant;
+        HEADING = palette.heading;
+        BODY = palette.body;
+        MUTED = palette.muted;
+        EYEBROW = palette.eyebrow;
+        DESCRIPTION = palette.description;
+        SELECTION = palette.selection;
+        SELECTION_TEXT = palette.selectionText;
+        SELECTION_ON = palette.selectionOn;
+        SELECTION_SURFACE = palette.selectionSurface;
+        SELECTION_SURFACE_STRONG = palette.selectionSurfaceStrong;
+        SELECTION_BORDER = palette.selectionBorder;
+        SELECTION_GLOW = palette.selectionGlow;
+        FOCUS_RING = palette.focusRing;
+        FOCUS_RING_INNER = palette.focusRingInner;
+        HOVER_OVERLAY = palette.hoverOverlay;
+        SEPARATOR = palette.separator;
+        CARD_BORDER = palette.cardBorder;
+        ROW_DIVIDER = palette.rowDivider;
+        OUTLINE_VARIANT = palette.outlineVariant;
+        OUTLINE = palette.outline;
+        SEARCH_BG = palette.searchBg;
+        SEARCH_BORDER = palette.searchBorder;
+        RATING_GOLD = palette.ratingGold;
+        CTA_BG = palette.ctaBg;
+        CTA_FG = palette.ctaFg;
+        CTA_HOVER_BG = palette.ctaHoverBg;
+        CTA_META = palette.ctaMeta;
+        LIVE_COLOR = palette.liveColor;
+        BADGE_TEXT = palette.badgeText;
+        BADGE_BG = palette.badgeBg;
+        CHIP_BG = palette.chipBg;
+        META_CHIP_BG = palette.metaChipBg;
+        GHOST_BG = palette.ghostBg;
+        GHOST_BORDER = palette.ghostBorder;
+        GHOST_HOVER_BG = palette.ghostHoverBg;
+        GHOST_HOVER_BORDER = palette.ghostHoverBorder;
+        CONTROL_PRIMARY = palette.controlPrimary;
+        CONTROL_ON_PRIMARY = palette.controlOnPrimary;
+        CONTROL_PRIMARY_HOVER = palette.controlPrimaryHover;
+        TOGGLE_OFF_BG = palette.toggleOffBg;
+        SNACK_BG = palette.snackBg;
+        SNACK_FG = palette.snackFg;
+        SCRIM = palette.scrim;
+        SUCCESS = palette.success;
+        ERROR = palette.error;
     }
 
     /** Loads the bundled DM Sans faces and the Material Icons font + ligature map once. */
@@ -314,7 +405,7 @@ public final class Nator {
         GradientDrawable dark = new GradientDrawable();
         dark.setColor(Color.TRANSPARENT);
         dark.setCornerRadius(Math.max(0f, fpx(context, cssRadius) - outer));
-        dark.setStroke(inner, alpha(SHELL_BG, 0.85f));
+        dark.setStroke(inner, FOCUS_RING_INNER);
         LayerDrawable ring = new LayerDrawable(new Drawable[]{white, dark});
         ring.setLayerInset(1, outer, outer, outer, outer);
         return ring;

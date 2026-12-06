@@ -52,6 +52,7 @@ public final class SettingsPage extends Page {
     private final String[][] NAV = {
             {"APP", null, null},
             {"general", Tr.t("General", "عام"), "tune"},
+            {"appearance", Tr.t("Appearance", "المظهر"), "palette"},
             {"kids", Tr.t("Family mode", "الوضع العائلي"), "family_restroom"},
             {"playback", Tr.t("Playback", "التشغيل"), "play_circle"},
             {"dashboard", Tr.t("Dashboard", "الرئيسية"), "dashboard"},
@@ -63,14 +64,42 @@ public final class SettingsPage extends Page {
 
     private final Context context;
     private String sectionKey = "general";
+    private String pendingFocusTag;
     private boolean kidsUnlocked;
     private LinearLayout nav;
     private FrameLayout body;
     private View firstControl;
 
     public SettingsPage(WorkspaceActivity host) {
+        this(host, null, null);
+    }
+
+    public SettingsPage(WorkspaceActivity host, String initialSection, String initialFocusTag) {
         super(host);
         this.context = host;
+        if (isKnownSection(initialSection)) {
+            this.sectionKey = initialSection;
+        }
+        this.pendingFocusTag = initialFocusTag;
+    }
+
+    private static boolean isKnownSection(String key) {
+        if (key == null) {
+            return false;
+        }
+        switch (key) {
+            case "general":
+            case "appearance":
+            case "kids":
+            case "playback":
+            case "dashboard":
+            case "categories":
+            case "backup":
+            case "about":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override
@@ -89,7 +118,8 @@ public final class SettingsPage extends Page {
     }
 
     private static final String[][] SEARCH_INDEX = {
-            {"general", "general appearance cover size titles covers startup start language theme arabic english لغة عربي عام"},
+            {"general", "general startup start language arabic english voice لغة عربي عام بدء صوت"},
+            {"appearance", "appearance theme palette dark light cream mocha night owl black oled cover size titles covers screen edges overscan مظهر ثيم ألوان داكن فاتح كريمي موكا ليلي أسود أغلفة حواف"},
             {"kids", "family kids children child parental parent pin lock bedtime limit time عائلي العائلي عائلة أطفال الأطفال"},
             {"playback", "playback player auto-play autoplay next episode recently viewed history size"},
             {"dashboard", "dashboard rails continue watching favorites recently added sources live"},
@@ -124,6 +154,14 @@ public final class SettingsPage extends Page {
 
     @Override
     public void requestInitialFocus() {
+        if (pendingFocusTag != null && body != null) {
+            View target = body.findViewWithTag(pendingFocusTag);
+            pendingFocusTag = null;
+            if (target != null) {
+                target.requestFocus();
+                return;
+            }
+        }
         View selected = nav == null ? null : nav.findViewWithTag("nav-" + sectionKey);
         if (selected != null) {
             selected.requestFocus();
@@ -179,7 +217,7 @@ public final class SettingsPage extends Page {
             item.setBackground(active ? Nator.rounded(context, Nator.SELECTION_SURFACE, 8)
                     : focused ? Nator.rounded(context, Nator.HOVER_OVERLAY, 8) : null);
             glyph.setTextColor(active ? Nator.SELECTION : Nator.MUTED);
-            text.setTextColor(active ? Nator.SELECTION : focused ? Nator.ON_SURFACE : Nator.ON_SURFACE_VARIANT);
+            text.setTextColor(active ? Nator.SELECTION_TEXT : focused ? Nator.ON_SURFACE : Nator.ON_SURFACE_VARIANT);
         };
         item.setOnFocusChangeListener((v, focused) -> style.run());
         item.setOnClickListener(v -> {
@@ -306,9 +344,12 @@ public final class SettingsPage extends Page {
                 infoRow(about, Tr.t("Server", "الخادم"), host.hasSource() ? ServerAddressPolicy.display(host.credentials().host()) : "—");
                 infoRow(about, Tr.t("Interface", "الواجهة"), Tr.t("Based on IPTVnator by 4gray (MIT License)", "مبنية على IPTVnator من 4gray (رخصة MIT)"));
                 break;
+            case "appearance":
+                renderAppearance(page);
+                break;
             case "general":
             default:
-                heading(page, Tr.t("General", "عام"), Tr.t("Language, appearance and how the app starts.", "اللغة والمظهر وطريقة بدء التطبيق."));
+                heading(page, Tr.t("General", "عام"), Tr.t("Language, startup and voice search.", "اللغة وطريقة البدء والبحث الصوتي."));
                 LinearLayout language = card(page, Tr.t("Language", "اللغة"));
                 segmentedRow(language, Tr.t("App language", "لغة التطبيق"),
                         Tr.t("Arabic switches the whole interface to Arabic, right to left.",
@@ -316,24 +357,6 @@ public final class SettingsPage extends Page {
                         new String[]{"English", "العربية"}, new String[]{"translate", "translate"},
                         "ar".equals(host.settings.appLanguage()) ? "العربية" : "English",
                         value -> host.switchLanguage("العربية".equals(value) ? "ar" : "en"));
-                LinearLayout appearance = card(page, Tr.t("Appearance", "المظهر"));
-                segmentedRow(appearance, Tr.t("Cover size", "حجم الأغلفة"),
-                        Tr.t("Adjust the size of poster cards across grids and rails. Larger sizes are easier to see on TVs; smaller sizes show more content per row.", "اضبط حجم بطاقات الأغلفة في الشبكات والصفوف. الأحجام الكبيرة أوضح على التلفاز، والصغيرة تعرض محتوى أكثر في الصف."),
-                        new String[]{"Small", "Medium", "Large"}, new String[]{"view_module", "view_comfy", "view_quilt"},
-                        capitalize(host.prefs.string(PREF_COVER_SIZE, "medium")),
-                        value -> host.prefs.put(PREF_COVER_SIZE, value.toLowerCase(Locale.ROOT)));
-                toggleRow(appearance, Tr.t("Show titles under covers", "إظهار العناوين تحت الأغلفة"),
-                        Tr.t("Turn off for a posters-only wall in movie and series grids: the title appears on the cover when you focus it. Live channels, search results and dashboard rails keep their labels.", "أوقفه لعرض الأغلفة وحدها في شبكات الأفلام والمسلسلات، ويظهر العنوان على الغلاف عند تحديده. القنوات ونتائج البحث وصفوف الرئيسية تبقى بعناوينها."),
-                        host.prefs.bool(PREF_SHOW_TITLES, true), value -> host.prefs.put(PREF_SHOW_TITLES, value));
-                segmentedRow(appearance, Tr.t("Screen edges", "حواف الشاشة"),
-                        Tr.t("If your TV cuts off icons at the edges, make the margin bigger.",
-                                "إن كان تلفازك يقص الأيقونات عند الحواف، كبّر الهامش."),
-                        new String[]{SettingsStore.EDGES_NONE, SettingsStore.EDGES_SMALL, SettingsStore.EDGES_MEDIUM, SettingsStore.EDGES_LARGE},
-                        new String[]{"fullscreen", "crop_free", "crop_free", "crop_free"},
-                        host.settings.screenEdges(), value -> {
-                            host.settings.setScreenEdges(value);
-                            host.applyScreenEdges();
-                        });
                 LinearLayout startup = card(page, Tr.t("Startup", "البدء"));
                 segmentedRow(startup, Tr.t("Startup view", "شاشة البدء"),
                         Tr.t("Choose whether ZTV opens the dashboard or restores your last section-level view.", "اختر هل يفتح ZTV على الرئيسية أم على آخر قسم كنت فيه."),
@@ -364,6 +387,142 @@ public final class SettingsPage extends Page {
                 break;
         }
         body.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // ─── Appearance (IPTVnator v0.25.0 six-theme palette picker + covers) ───
+
+    private void renderAppearance(LinearLayout page) {
+        heading(page, Tr.t("Appearance", "المظهر"),
+                Tr.t("Choose a theme palette, adjust cover size, and fit the interface to your screen.",
+                        "اختر لوحة الألوان واضبط حجم الأغلفة وتناسب الواجهة مع شاشتك."));
+
+        LinearLayout themeCard = card(page, Tr.t("Theme", "الثيم"));
+        LinearLayout themeSection = Nator.column(context);
+        Nator.pad(themeSection, 16, 14, 16, 16);
+        themeSection.addView(Nator.text(context, Tr.t("Color palette", "لوحة الألوان"), 13.5f, Nator.W500, Nator.HEADING));
+        TextView themeDesc = Nator.text(context,
+                Tr.t("Switch between Dark, Light, Cream, Mocha, Night Owl and Black OLED.",
+                        "بدّل بين الداكن والفاتح والكريمي والموكا والكحلي الليلي وأسود OLED."),
+                12.5f, Nator.W400, Nator.alpha(Nator.ON_SURFACE, 0.68f));
+        Nator.lineHeight(themeDesc, 18.75f);
+        themeSection.addView(themeDesc, Nator.margins(context, Nator.matchWidth(), 0, 3, 0, 14));
+
+        String activeTheme = host.settings.appTheme();
+        int perRow = 3;
+        int total = ThemePalette.ALL.size();
+        for (int rowStart = 0; rowStart < total; rowStart += perRow) {
+            LinearLayout gridRow = Nator.row(context);
+            for (int col = 0; col < perRow; col++) {
+                int idx = rowStart + col;
+                if (idx >= total) {
+                    gridRow.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
+                    continue;
+                }
+                ThemePalette palette = ThemePalette.ALL.get(idx);
+                View tile = buildThemeTile(palette, palette.id.equals(activeTheme));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                Nator.margins(context, lp, col == 0 ? 0 : 12, 0, 0, 0);
+                gridRow.addView(tile, lp);
+                if (firstControl == null) {
+                    firstControl = tile;
+                }
+            }
+            themeSection.addView(gridRow, Nator.margins(context, Nator.matchWidth(), 0, rowStart == 0 ? 0 : 12, 0, 0));
+        }
+        themeCard.addView(themeSection, Nator.matchWidth());
+
+        LinearLayout covers = card(page, Tr.t("Covers", "الأغلفة"));
+        segmentedRow(covers, Tr.t("Cover size", "حجم الأغلفة"),
+                Tr.t("Adjust the size of poster cards across grids and rails. Larger sizes are easier to see on TVs; smaller sizes show more content per row.",
+                        "اضبط حجم بطاقات الأغلفة في الشبكات والصفوف. الأحجام الكبيرة أوضح على التلفاز، والصغيرة تعرض محتوى أكثر في الصف."),
+                new String[]{"Small", "Medium", "Large"}, new String[]{"view_module", "view_comfy", "view_quilt"},
+                capitalize(host.prefs.string(PREF_COVER_SIZE, "medium")),
+                value -> host.prefs.put(PREF_COVER_SIZE, value.toLowerCase(Locale.ROOT)));
+        toggleRow(covers, Tr.t("Show titles under covers", "إظهار العناوين تحت الأغلفة"),
+                Tr.t("Turn off for a posters-only wall in movie and series grids: the title appears on the cover when you focus it. Live channels, search results and dashboard rails keep their labels.",
+                        "أوقفه لعرض الأغلفة وحدها في شبكات الأفلام والمسلسلات، ويظهر العنوان على الغلاف عند تحديده. القنوات ونتائج البحث وصفوف الرئيسية تبقى بعناوينها."),
+                host.prefs.bool(PREF_SHOW_TITLES, true), value -> host.prefs.put(PREF_SHOW_TITLES, value));
+
+        LinearLayout display = card(page, Tr.t("Display", "الشاشة"));
+        segmentedRow(display, Tr.t("Screen edges", "حواف الشاشة"),
+                Tr.t("If your TV cuts off icons at the edges, make the margin bigger.",
+                        "إن كان تلفازك يقص الأيقونات عند الحواف، كبّر الهامش."),
+                new String[]{SettingsStore.EDGES_NONE, SettingsStore.EDGES_SMALL, SettingsStore.EDGES_MEDIUM, SettingsStore.EDGES_LARGE},
+                new String[]{"fullscreen", "crop_free", "crop_free", "crop_free"},
+                host.settings.screenEdges(), value -> {
+                    host.settings.setScreenEdges(value);
+                    host.applyScreenEdges();
+                });
+    }
+
+    /** Mini workspace preview swatch + theme label + check icon (IPTVnator `.theme-palette`). */
+    private View buildThemeTile(ThemePalette palette, boolean active) {
+        LinearLayout tile = Nator.column(context);
+        tile.setTag("theme-" + palette.id);
+        Nator.pad(tile, 10, 10, 10, 10);
+        Nator.focusable(tile, 12);
+
+        // Mini preview painted strictly in this palette's own colors.
+        LinearLayout preview = Nator.row(context);
+        preview.setBackground(Nator.roundedStroke(context, palette.shellBg, 8, 1, palette.cardBorder));
+        Nator.pad(preview, 4, 4, 4, 4);
+
+        LinearLayout miniRail = Nator.column(context);
+        miniRail.setGravity(Gravity.CENTER_HORIZONTAL);
+        miniRail.setBackground(Nator.rounded(context, palette.railBg, 5));
+        Nator.pad(miniRail, 3, 6, 3, 6);
+        for (int i = 0; i < 3; i++) {
+            View dot = new View(context);
+            dot.setBackground(Nator.oval(i == 0 ? palette.selection : ThemePalette.withAlpha(palette.muted, 0.55f)));
+            miniRail.addView(dot, Nator.margins(context, Nator.size(context, 6, 6), 0, i == 0 ? 0 : 6, 0, 0));
+        }
+        preview.addView(miniRail, Nator.size(context, 18, 56));
+
+        LinearLayout miniPage = Nator.column(context);
+        miniPage.setBackground(Nator.rounded(context, palette.contentBg, 5));
+        Nator.pad(miniPage, 7, 7, 7, 6);
+        View headingBar = new View(context);
+        headingBar.setBackground(Nator.pill(context, palette.heading));
+        miniPage.addView(headingBar, Nator.size(context, 48, 5));
+        View mutedBar = new View(context);
+        mutedBar.setBackground(Nator.pill(context, ThemePalette.withAlpha(palette.muted, 0.7f)));
+        miniPage.addView(mutedBar, Nator.margins(context, Nator.size(context, 34, 4), 0, 5, 0, 0));
+        LinearLayout miniTiles = Nator.row(context);
+        for (int i = 0; i < 2; i++) {
+            View miniCard = new View(context);
+            miniCard.setBackground(Nator.roundedStroke(context, palette.widgetBg, 4, 1, palette.cardBorder));
+            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(0, Nator.px(context, 22), 1f);
+            Nator.margins(context, cardLp, i == 0 ? 0 : 5, 0, 0, 0);
+            miniTiles.addView(miniCard, cardLp);
+        }
+        miniPage.addView(miniTiles, Nator.margins(context, Nator.matchWidth(), 0, 7, 0, 0));
+        LinearLayout.LayoutParams pageLp = new LinearLayout.LayoutParams(0, Nator.px(context, 56), 1f);
+        Nator.margins(context, pageLp, 5, 0, 0, 0);
+        preview.addView(miniPage, pageLp);
+        tile.addView(preview, Nator.matchWidth());
+
+        LinearLayout footer = Nator.row(context);
+        TextView label = Nator.line(context, palette.label(), 13, active ? Nator.W600 : Nator.W500,
+                active ? Nator.SELECTION_TEXT : Nator.HEADING);
+        footer.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView check = Nator.icon(context, active ? "check_circle" : "radio_button_unchecked", 16,
+                active ? Nator.SELECTION : Nator.MUTED);
+        footer.addView(check, Nator.margins(context, Nator.size(context, 16, 16), 6, 0, 0, 0));
+        tile.addView(footer, Nator.margins(context, Nator.matchWidth(), 2, 10, 2, 0));
+
+        Runnable style = () -> {
+            if (active) {
+                tile.setBackground(Nator.selection(context, 12));
+            } else {
+                tile.setBackground(tile.isFocused()
+                        ? Nator.roundedStroke(context, Nator.CARD_HOVER_BG, 12, 1, Nator.OUTLINE_VARIANT)
+                        : Nator.roundedStroke(context, Nator.CONTENT_BG, 12, 1, Nator.CARD_BORDER));
+            }
+        };
+        tile.setOnFocusChangeListener((v, focused) -> style.run());
+        tile.setOnClickListener(v -> host.switchTheme(palette.id));
+        style.run();
+        return tile;
     }
 
     // ─── Family mode ──────────────────────────────────────────────────────────
@@ -565,21 +724,21 @@ public final class SettingsPage extends Page {
     private LinearLayout card(LinearLayout page, String title) {
         page.addView(Nator.text(context, title, 14, Nator.W600, Nator.HEADING), Nator.margins(context, Nator.wrap(), 2, 34, 0, 0));
         LinearLayout card = Nator.column(context);
-        card.setBackground(Nator.roundedStroke(context, Nator.WIDGET_BG, 12, 1, 0x12FFFFFF));
+        card.setBackground(Nator.roundedStroke(context, Nator.WIDGET_BG, 12, 1, Nator.CARD_BORDER));
         page.addView(card, Nator.margins(context, Nator.matchWidth(), 0, 14, 0, 0));
         return card;
     }
 
     private LinearLayout settingRow(LinearLayout card, String title, String description) {
         if (card.getChildCount() > 0) {
-            card.addView(Nator.hairline(context, 0x0FFFFFFF), new LinearLayout.LayoutParams(-1, Math.max(1, Nator.px(context, 1))));
+            card.addView(Nator.hairline(context, Nator.ROW_DIVIDER), new LinearLayout.LayoutParams(-1, Math.max(1, Nator.px(context, 1))));
         }
         LinearLayout row = Nator.row(context);
         Nator.pad(row, 16, 14, 16, 14);
         LinearLayout texts = Nator.column(context);
         texts.addView(Nator.text(context, title, 13.5f, Nator.W500, Nator.HEADING));
         if (description != null && !description.isEmpty()) {
-            TextView desc = Nator.text(context, description, 12.5f, Nator.W400, Nator.alpha(0xFFE3E2E6, 0.68f));
+            TextView desc = Nator.text(context, description, 12.5f, Nator.W400, Nator.alpha(Nator.ON_SURFACE, 0.68f));
             Nator.lineHeight(desc, 18.75f);
             texts.addView(desc, Nator.margins(context, Nator.matchWidth(), 0, 3, 0, 0));
         }
@@ -592,16 +751,16 @@ public final class SettingsPage extends Page {
         void set(T value);
     }
 
-    /** mat-slide-toggle: 52x32 track, selected = #abc7ff track with the dark handle. */
+    /** mat-slide-toggle: 52x32 track themed via Nator control tokens. */
     private void toggleRow(LinearLayout card, String title, String description, boolean initial, Setter<Boolean> setter) {
         LinearLayout row = settingRow(card, title, description);
         FrameLayout toggle = new FrameLayout(context);
         View handle = new View(context);
         boolean[] state = {initial};
         Runnable style = () -> {
-            toggle.setBackground(state[0] ? Nator.pill(context, 0xFFABC7FF)
-                    : Nator.roundedStroke(context, 0xFF2F3036, 999, 2, Nator.OUTLINE));
-            handle.setBackground(Nator.oval(state[0] ? 0xFF002F65 : Nator.OUTLINE));
+            toggle.setBackground(state[0] ? Nator.pill(context, Nator.CONTROL_PRIMARY)
+                    : Nator.roundedStroke(context, Nator.TOGGLE_OFF_BG, 999, 2, Nator.OUTLINE));
+            handle.setBackground(Nator.oval(state[0] ? Nator.CONTROL_ON_PRIMARY : Nator.OUTLINE));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                     Nator.px(context, state[0] ? 24 : 16), Nator.px(context, state[0] ? 24 : 16),
                     Gravity.CENTER_VERTICAL | (state[0] ? Gravity.END : Gravity.START));
@@ -633,7 +792,7 @@ public final class SettingsPage extends Page {
                               String current, Setter<String> setter) {
         LinearLayout row = settingRow(card, title, description);
         LinearLayout group = Nator.row(context);
-        group.setBackground(Nator.roundedStroke(context, 0xF52C313D, 999, 1, 0x1FFFFFFF));
+        group.setBackground(Nator.roundedStroke(context, Nator.SEGMENTED_BG, 999, 1, Nator.SEPARATOR));
         Nator.pad(group, 3, 3, 3, 3);
         String[] selected = {current};
         for (int i = 0; i < options.length; i++) {
@@ -651,7 +810,7 @@ public final class SettingsPage extends Page {
                 button.setBackground(active ? Nator.pill(context, Nator.SELECTION_SURFACE)
                         : button.isFocused() ? Nator.pill(context, Nator.HOVER_OVERLAY) : null);
                 glyph.setTextColor(active ? Nator.SELECTION : Nator.BODY);
-                text.setTextColor(active ? Nator.SELECTION : button.isFocused() ? Nator.ON_SURFACE : Nator.BODY);
+                text.setTextColor(active ? Nator.SELECTION_TEXT : button.isFocused() ? Nator.ON_SURFACE : Nator.BODY);
             };
             button.setTag(R_STYLE, style);
             button.setOnFocusChangeListener((v, focused) -> style.run());

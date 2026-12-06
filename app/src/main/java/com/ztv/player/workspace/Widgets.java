@@ -174,13 +174,13 @@ public final class Widgets {
 
     /** Outlined pill action used by the error views ("Home", "Retry"). */
     public static TextView outlinedPill(Context context, String icon, String label, Runnable action) {
-        TextView button = Nator.text(context, (icon == null ? "" : "") + label, 14, Nator.W500, 0xFFABC7FF);
+        TextView button = Nator.text(context, (icon == null ? "" : "") + label, 14, Nator.W500, Nator.CONTROL_PRIMARY);
         button.setGravity(Gravity.CENTER);
         Nator.pad(button, 16, 0, 16, 0);
         button.setMinHeight(Nator.px(context, 40));
         button.setBackground(Nator.states(
                 Nator.roundedStroke(context, 0, 999, 1, Nator.OUTLINE),
-                Nator.roundedStroke(context, Nator.alpha(0xFFABC7FF, 0.12f), 999, 1, Nator.OUTLINE)));
+                Nator.roundedStroke(context, Nator.alpha(Nator.CONTROL_PRIMARY, 0.12f), 999, 1, Nator.OUTLINE)));
         Nator.focusable(button, 999);
         button.setOnClickListener(v -> action.run());
         return button;
@@ -200,7 +200,7 @@ public final class Widgets {
         Nator.pad(list, 8, 6, 8, 0);
         for (int i = 0; i < rows; i++) {
             LinearLayout row = Nator.row(context);
-            row.setBackground(Nator.rounded(context, Nator.alpha(0xFF2A3360, 0.55f), 10));
+            row.setBackground(Nator.rounded(context, Nator.alpha(Nator.WIDGET_BG, 0.72f), 10));
             Nator.pad(row, 10, 0, 10, 0);
             View dot = new View(context);
             dot.setBackground(Nator.oval(Nator.alpha(Nator.ON_SURFACE, 0.12f)));
@@ -235,10 +235,10 @@ public final class Widgets {
         return header;
     }
 
-    /** IPTVnator's light primary button (play-btn / hero__button--primary). */
+    /** IPTVnator's primary button (play-btn / hero__button--primary). */
     public static LinearLayout lightPrimary(Context context, String icon, String label, String meta, Runnable action) {
         LinearLayout button = Nator.row(context);
-        button.setBackground(Nator.states(Nator.rounded(context, Nator.CTA_BG, 10), Nator.rounded(context, 0xFFFFFFFF, 10)));
+        button.setBackground(Nator.states(Nator.rounded(context, Nator.CTA_BG, 10), Nator.rounded(context, Nator.CTA_HOVER_BG, 10)));
         Nator.pad(button, 16, 0, 20, 0);
         Nator.focusable(button, 10);
         button.addView(Nator.icon(context, icon, 20, Nator.CTA_FG), Nator.margins(context, Nator.size(context, 20, 20), 0, 0, 10, 0));
@@ -254,13 +254,13 @@ public final class Widgets {
         return button;
     }
 
-    /** 44px ghost icon button (detail actions): 12% wash, 14% hairline, 10px radius. */
+    /** 44px ghost icon button (detail actions): subtle wash + hairline, 10px radius. */
     public static FrameLayout ghostIconButton(Context context, String icon, String label, Runnable action) {
         FrameLayout button = new FrameLayout(context);
         button.setContentDescription(label);
         button.setBackground(Nator.states(
                 Nator.roundedStroke(context, Nator.GHOST_BG, 10, 1, Nator.GHOST_BORDER),
-                Nator.roundedStroke(context, Nator.alpha(0xFFE6E1E5, 0.2f), 10, 1, Nator.alpha(0xFFE6E1E5, 0.24f))));
+                Nator.roundedStroke(context, Nator.GHOST_HOVER_BG, 10, 1, Nator.GHOST_HOVER_BORDER)));
         Nator.focusable(button, 10);
         TextView glyph = Nator.icon(context, icon, 20, Nator.HEADING);
         button.addView(glyph, new FrameLayout.LayoutParams(-1, -1));

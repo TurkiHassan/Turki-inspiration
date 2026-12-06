@@ -165,13 +165,13 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
             float radius = compact ? 12 : 10;
             if (selected) {
                 itemView.setBackground(Nator.selection(context, radius));
-                label.setTextColor(Nator.SELECTION);
+                label.setTextColor(Nator.SELECTION_TEXT);
                 label.setTypeface(Nator.face(Nator.W600));
                 if (compact) {
-                    badge.setTextColor(Nator.SELECTION);
+                    badge.setTextColor(Nator.SELECTION_TEXT);
                     badge.setTypeface(Nator.face(Nator.W600));
                 } else {
-                    badge.setTextColor(Nator.SELECTION);
+                    badge.setTextColor(Nator.SELECTION_TEXT);
                     badge.setBackground(Nator.pill(context, Nator.SELECTION_SURFACE));
                 }
                 if (icon != null) {
