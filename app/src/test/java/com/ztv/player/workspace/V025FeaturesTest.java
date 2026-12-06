@@ -136,5 +136,14 @@ public final class V025FeaturesTest {
         assertTrue(refineLtr.left + refineLtr.width <= w - edge);
         assertTrue(refineLtr.top >= edge);
         assertTrue(refineLtr.top + refineLtr.height <= h - edge);
+
+        // Full-width episode row long-press anchor (1000px wide) must keep natural menu width, not stretch to half screen.
+        WorkspaceActivity.MenuBounds rowLongPress = WorkspaceActivity.placeMenu(
+                w, h, 40, 500, 1000, 96, 260, 240, gap, edge, true);
+        assertEquals(260, rowLongPress.width);
+        assertTrue(rowLongPress.left >= edge);
+        assertTrue(rowLongPress.left + rowLongPress.width <= w - edge);
+        assertTrue(rowLongPress.top >= edge);
+        assertTrue(rowLongPress.top + rowLongPress.height <= h - edge);
     }
 }

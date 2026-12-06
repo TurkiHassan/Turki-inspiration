@@ -811,10 +811,8 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
         contentRoot.addView(gridContainer, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    /** Refine menu: "Sort by", "Watch status" (movies), and "Minimum rating" in a scrollable panel. */
+    /** Refine menu: "Sort by", "Watch status" (movies), and "Minimum rating". */
     private void showRefine(View anchor) {
-        android.widget.ScrollView scrollMenu = new android.widget.ScrollView(context);
-        scrollMenu.setVerticalScrollBarEnabled(false);
         LinearLayout menu = host.menuPanel();
         menu.addView(menuSectionLabel(Tr.t("Sort by", "الترتيب حسب")));
         for (Sort option : Sort.values()) {
@@ -844,8 +842,7 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
                         renderContent(true);
                     });
         }
-        scrollMenu.addView(menu, new android.widget.ScrollView.LayoutParams(-2, -2));
-        host.showMenu(anchor, scrollMenu);
+        host.showMenu(anchor, menu);
     }
 
     private TextView menuSectionLabel(String label) {

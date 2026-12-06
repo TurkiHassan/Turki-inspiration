@@ -1499,8 +1499,27 @@ public final class WorkspaceActivity extends Activity {
             int edge,
             boolean rtl
     ) {
+        return placeMenu(containerWidth, containerHeight, anchorLeft, anchorTop, anchorWidth, anchorHeight,
+                measuredWidth, measuredHeight, gap, edge, Math.min(containerWidth / 3, 360), rtl);
+    }
+
+    static MenuBounds placeMenu(
+            int containerWidth,
+            int containerHeight,
+            int anchorLeft,
+            int anchorTop,
+            int anchorWidth,
+            int anchorHeight,
+            int measuredWidth,
+            int measuredHeight,
+            int gap,
+            int edge,
+            int maxAnchorMatchWidth,
+            boolean rtl
+    ) {
         int maxW = Math.max(1, containerWidth - edge * 2);
-        int width = Math.min(Math.max(measuredWidth, anchorWidth), Math.min(containerWidth / 2, maxW));
+        int matchedAnchorW = anchorWidth <= maxAnchorMatchWidth ? anchorWidth : 0;
+        int width = Math.min(Math.max(measuredWidth, matchedAnchorW), Math.min(containerWidth / 2, maxW));
         width = Math.max(1, Math.min(width, maxW));
 
         int anchorRight = anchorLeft + anchorWidth;
@@ -1535,9 +1554,15 @@ public final class WorkspaceActivity extends Activity {
         return new MenuBounds(left, top, width, height, scrollable);
     }
 
-    /** mat-menu anchored under (or above) {@code anchor}, strictly clamped within the viewport. */
+    /** mat-menu anchored under (or above) {@code anchor}, strictly clamped and focus-trapped inside the viewport. */
     public void showMenu(View anchor, View menu) {
-        FrameLayout scrim = new FrameLayout(this);
+        FrameLayout scrim = new FrameLayout(this) {
+            @Override
+            public View focusSearch(View focused, int direction) {
+                View next = android.view.FocusFinder.getInstance().findNextFocus(this, focused, direction);
+                return next != null ? next : focused;
+            }
+        };
         // Absolute LTR coordinate space for pixel-exact clamping; the menu itself keeps RTL in Arabic.
         scrim.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         scrim.setClickable(true);
@@ -1567,6 +1592,7 @@ public final class WorkspaceActivity extends Activity {
                 menu.getMeasuredHeight(),
                 gap,
                 edge,
+                Nator.px(this, 320),
                 Tr.arabic());
 
         View hostView = menu;
@@ -1574,8 +1600,13 @@ public final class WorkspaceActivity extends Activity {
             android.widget.ScrollView wrapper = new android.widget.ScrollView(this);
             wrapper.setLayoutDirection(Tr.arabic() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
             wrapper.setVerticalScrollBarEnabled(false);
+            wrapper.setFocusable(false);
+            wrapper.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
             wrapper.addView(menu, new android.widget.ScrollView.LayoutParams(-1, -2));
             hostView = wrapper;
+        } else if (menu instanceof android.widget.ScrollView) {
+            menu.setFocusable(false);
+            ((ViewGroup) menu).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         }
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -1596,14 +1627,34 @@ public final class WorkspaceActivity extends Activity {
                 previousFocus.requestFocus();
             }
         });
-        View focusTarget = hostView;
-        focusTarget.post(() -> {
-            if (focusTarget instanceof android.widget.ScrollView && ((ViewGroup) focusTarget).getChildCount() > 0) {
-                ((ViewGroup) focusTarget).getChildAt(0).requestFocus();
+        View focusRoot = hostView;
+        focusRoot.post(() -> {
+            View first = firstFocusable(focusRoot);
+            if (first != null) {
+                first.requestFocus();
             } else {
-                focusTarget.requestFocus();
+                focusRoot.requestFocus();
             }
         });
+    }
+
+    private static View firstFocusable(View root) {
+        if (root == null || root.getVisibility() != View.VISIBLE) {
+            return null;
+        }
+        if (root.isFocusable() && !(root instanceof android.widget.ScrollView)) {
+            return root;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = firstFocusable(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     public void dismissTopOverlay() {

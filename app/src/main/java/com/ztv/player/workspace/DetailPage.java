@@ -922,8 +922,6 @@ public final class DetailPage extends Page {
     }
 
     private void showSeasonPicker(View anchor) {
-        ScrollView scrollMenu = new ScrollView(context);
-        scrollMenu.setVerticalScrollBarEnabled(false);
         LinearLayout menu = host.menuPanel();
         for (Map.Entry<String, List<XtreamMediaItem>> entry : seasons.entrySet()) {
             String season = entry.getKey();
@@ -941,8 +939,7 @@ public final class DetailPage extends Page {
                         }
                     });
         }
-        scrollMenu.addView(menu, new ScrollView.LayoutParams(-2, -2));
-        host.showMenu(anchor, scrollMenu);
+        host.showMenu(anchor, menu);
     }
 
     private static boolean isInside(View view, View ancestor) {
@@ -1041,8 +1038,15 @@ public final class DetailPage extends Page {
         row.addView(moreIcon, Nator.size(context, 32, 32));
         row.setOnClickListener(v -> host.play(episode, allEpisodes()));
         row.setOnLongClickListener(v -> {
-            showEpisodeMenu(v, episode);
+            showEpisodeMenu(moreIcon, episode);
             return true;
+        });
+        row.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && keyCode == android.view.KeyEvent.KEYCODE_MENU) {
+                showEpisodeMenu(moreIcon, episode);
+                return true;
+            }
+            return false;
         });
         row.setTag("episode-" + episode.id());
         return row;
@@ -1110,6 +1114,17 @@ public final class DetailPage extends Page {
             card.addView(Nator.line(context, meta.metaLine(), 11.5f, Nator.W400, Nator.EYEBROW),
                     Nator.margins(context, Nator.size(context, 190, -2), 0, 3, 0, 0));
             card.setOnClickListener(v -> host.play(episode, allEpisodes()));
+            card.setOnLongClickListener(v -> {
+                showEpisodeMenu(card, episode);
+                return true;
+            });
+            card.setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && keyCode == android.view.KeyEvent.KEYCODE_MENU) {
+                    showEpisodeMenu(card, episode);
+                    return true;
+                }
+                return false;
+            });
             card.setTag("episode-" + episode.id());
             current.addView(card, Nator.margins(context, Nator.wrap(), 0, 0, 12, 0));
         }
