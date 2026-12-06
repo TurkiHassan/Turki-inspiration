@@ -54,18 +54,27 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
     private TextView heroTitle;
     private TextView heroPill;
     private LinearLayout heroDots;
+    private LinearLayout heroButtons;
     private View heroButton;
+    private FrameLayout heroPauseButton;
+    private View heroPrevButton;
+    private View heroNextButton;
+    private boolean rotationPaused;
     private final Runnable rotate = this::nextSlide;
 
     private static final class HeroSlide {
         final XtreamMediaItem item;
         final String eyebrow;
         final String action;
+        final String icon;
+        final String meta;
 
-        HeroSlide(XtreamMediaItem item, String eyebrow, String action) {
+        HeroSlide(XtreamMediaItem item, String eyebrow, String action, String icon, String meta) {
             this.item = item;
             this.eyebrow = eyebrow;
             this.action = action;
+            this.icon = icon;
+            this.meta = meta;
         }
     }
 
@@ -328,10 +337,22 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         content.addView(heroTitle, Nator.margins(context, Nator.wrap(), 0, 12, 0, 0));
         heroPill = Nator.metaChip(context, "", Nator.EYEBROW, Nator.W500);
         content.addView(heroPill, Nator.margins(context, Nator.wrap(), 0, 10, 0, 0));
-        LinearLayout buttons = Nator.row(context);
+        heroButtons = Nator.row(context);
         heroButton = Widgets.lightPrimary(context, "info", Tr.t("Details", "التفاصيل"), null, this::openSlide);
-        buttons.addView(heroButton, Nator.size(context, -2, 38));
-        content.addView(buttons, Nator.margins(context, Nator.wrap(), 0, 16, 0, 0));
+        heroButtons.addView(heroButton, Nator.size(context, -2, 40));
+        heroPrevButton = Widgets.ghostIconButton(context, "chevron_left", Tr.t("Previous slide", "الشريحة السابقة"), () -> {
+            showSlide(slideIndex - 1);
+            scheduleRotate();
+        });
+        heroButtons.addView(heroPrevButton, Nator.margins(context, Nator.size(context, 40, 40), 10, 0, 0, 0));
+        heroNextButton = Widgets.ghostIconButton(context, "chevron_right", Tr.t("Next slide", "الشريحة التالية"), () -> {
+            showSlide(slideIndex + 1);
+            scheduleRotate();
+        });
+        heroButtons.addView(heroNextButton, Nator.margins(context, Nator.size(context, 40, 40), 6, 0, 0, 0));
+        heroPauseButton = Widgets.ghostIconButton(context, "pause", Tr.t("Pause banner rotation", "إيقاف تدوير الواجهة"), this::toggleRotation);
+        heroButtons.addView(heroPauseButton, Nator.margins(context, Nator.size(context, 40, 40), 6, 0, 0, 0));
+        content.addView(heroButtons, Nator.margins(context, Nator.wrap(), 0, 16, 0, 0));
         frame.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         heroDots = Nator.row(context);
@@ -341,6 +362,27 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         dotsParams.setMarginEnd(Nator.px(context, 96 + 82 - 30));
         frame.addView(heroDots, dotsParams);
         return frame;
+    }
+
+    private void toggleRotation() {
+        rotationPaused = !rotationPaused;
+        if (heroPauseButton != null) {
+            Nator.setIcon(Widgets.glyphOf(heroPauseButton), rotationPaused ? "play_arrow" : "pause");
+        }
+        if (rotationPaused) {
+            host.cancel(rotate);
+        } else {
+            scheduleRotate();
+        }
+    }
+
+    /** Strips trailing "(Season 1)" / "(S01)" markers from series hero titles (IPTVnator v0.25.0). */
+    static String cleanHeroTitle(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String cleaned = raw.trim().replaceAll("(?i)\\s*\\((?:season\\s*\\d+|s\\d{1,2})\\)\\s*$", "").trim();
+        return cleaned.isEmpty() ? raw.trim() : cleaned;
     }
 
     private void buildSlides() {
@@ -353,7 +395,17 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
                 continue;
             }
             String type = snapshot.item().type() == XtreamContentType.EPISODE ? Tr.t("Episode", "حلقة") : Tr.t("Movie", "فيلم");
-            slides.add(new HeroSlide(snapshot.item(), type + "  ·  " + Tr.t("Continue watching", "تابع المشاهدة"), Tr.t("Resume", "استئناف")));
+            String left = ContinueWatchingPolicy.timeLeft(snapshot.positionMs(), snapshot.durationMs());
+            slides.add(new HeroSlide(snapshot.item(),
+                    type + "  ·  " + Tr.t("Continue watching", "تابع المشاهدة"),
+                    Tr.t("Continue", "استكمال"), "play_arrow", left));
+        }
+        List<XtreamMediaItem> favLive = host.familyFilter(host.favorites.list(XtreamContentType.LIVE));
+        if (!favLive.isEmpty() && slides.size() < 6) {
+            XtreamMediaItem ch = favLive.get(0);
+            slides.add(new HeroSlide(ch,
+                    Tr.t("Live TV  ·  On air", "بث مباشر  ·  المفضلة"),
+                    Tr.t("Watch live", "مشاهدة الآن"), "live_tv", null));
         }
         for (XtreamContentType type : new XtreamContentType[]{XtreamContentType.MOVIE, XtreamContentType.SERIES}) {
             for (XtreamMediaItem item : host.familyFilter(host.favorites.list(type))) {
@@ -361,13 +413,14 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
                     break;
                 }
                 slides.add(new HeroSlide(item, (type == XtreamContentType.SERIES ? Tr.t("Series", "مسلسل") : Tr.t("Movie", "فيلم"))
-                        + "  ·  " + Tr.t("Favorite", "مفضّل"), Tr.t("Details", "التفاصيل")));
+                        + "  ·  " + Tr.t("Favorite", "مفضّل"), Tr.t("Details", "التفاصيل"), "info", null));
             }
         }
         if (slides.size() < 3) {
             List<XtreamMediaItem> latest = Catalog.latest(Catalog.allItems(host.catalog.cached(XtreamContentType.MOVIE)), 3);
             for (XtreamMediaItem item : latest) {
-                slides.add(new HeroSlide(item, Tr.t("Movie  ·  Recently added", "فيلم  ·  أُضيف حديثًا"), Tr.t("Details", "التفاصيل")));
+                slides.add(new HeroSlide(item, Tr.t("Movie  ·  Recently added", "فيلم  ·  أُضيف حديثًا"),
+                        Tr.t("Details", "التفاصيل"), "info", null));
             }
         }
     }
@@ -381,8 +434,13 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         slideIndex = (index + slides.size()) % slides.size();
         HeroSlide slide = slides.get(slideIndex);
         heroEyebrow.setText(slide.eyebrow.toUpperCase(Locale.ROOT));
-        heroTitle.setText(slide.item.title());
+        heroTitle.setText(cleanHeroTitle(slide.item.title()));
         heroPill.setText(host.playlistTitle());
+        updateHeroPrimaryButton(slide);
+        boolean multi = slides.size() > 1;
+        heroPrevButton.setVisibility(multi ? View.VISIBLE : View.GONE);
+        heroNextButton.setVisibility(multi ? View.VISIBLE : View.GONE);
+        heroPauseButton.setVisibility(multi ? View.VISIBLE : View.GONE);
         String url = PosterUrls.resolve(slide.item.imageUrl());
         PosterLoader.load(url, heroArt, false);
         PosterLoader.load(url, heroKeyArt, false);
@@ -391,7 +449,7 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
             heroArt.setRenderEffect(RenderEffect.createBlurEffect(Nator.fpx(context, 30), Nator.fpx(context, 30), Shader.TileMode.CLAMP));
         }
         heroDots.removeAllViews();
-        if (slides.size() > 1) {
+        if (multi) {
             for (int i = 0; i < slides.size(); i++) {
                 View dot = new View(context);
                 boolean active = i == slideIndex;
@@ -401,8 +459,24 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
         }
     }
 
+    private void updateHeroPrimaryButton(HeroSlide slide) {
+        if (heroButtons == null || heroButton == null) {
+            return;
+        }
+        boolean hadFocus = heroButton.isFocused();
+        LinearLayout updated = Widgets.lightPrimary(context, slide.icon, slide.action, slide.meta, this::openSlide);
+        int idx = heroButtons.indexOfChild(heroButton);
+        heroButtons.removeView(heroButton);
+        heroButton = updated;
+        heroButtons.addView(heroButton, Math.max(0, idx), Nator.size(context, -2, 44));
+        if (hadFocus) {
+            heroButton.requestFocus();
+        }
+    }
+
     private void nextSlide() {
-        if (heroButton != null && !heroButton.isFocused()) {
+        boolean heroFocused = hero != null && hero.hasFocus();
+        if (!rotationPaused && !heroFocused) {
             showSlide(slideIndex + 1);
         }
         scheduleRotate();
@@ -410,7 +484,7 @@ public final class DashboardPage extends Page implements Catalog.LibraryListener
 
     private void scheduleRotate() {
         host.cancel(rotate);
-        if (slides.size() > 1) {
+        if (!rotationPaused && slides.size() > 1) {
             host.runLater(rotate, HERO_ROTATE_MS);
         }
     }

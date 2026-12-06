@@ -67,6 +67,10 @@ public final class BackupManager {
         settings.put("recentChannelsCount", settingsStore.recentChannelsCount());
         settings.put("dimUpcomingProgram", settingsStore.dimUpcomingProgram());
         settings.put("appTheme", settingsStore.appTheme());
+        settings.put("epgEnabled", settingsStore.epgEnabled());
+        settings.put("catalogLiveEnabled", settingsStore.isCatalogEnabled(XtreamContentType.LIVE));
+        settings.put("catalogMovieEnabled", settingsStore.isCatalogEnabled(XtreamContentType.MOVIE));
+        settings.put("catalogSeriesEnabled", settingsStore.isCatalogEnabled(XtreamContentType.SERIES));
         settings.put("detailButtonOrder", new JSONArray(settingsStore.detailButtonOrder()));
         settings.put("hiddenDetailButtons", new JSONArray(settingsStore.hiddenDetailButtons()));
         JSONObject hiddenSections = new JSONObject();
@@ -79,34 +83,71 @@ public final class BackupManager {
         return root.toString(2);
     }
 
-    /** Restores from a JSON bundle produced by {@link #export()}. Overwrites current data. */
-    public void restoreFrom(String json) throws Exception {
+    /**
+     * Validates a backup JSON payload before any store is mutated, so damaged or incomplete files
+     * never wipe existing user data.
+     */
+    public static JSONObject validatePayload(String json) throws Exception {
+        if (json == null || json.trim().isEmpty()) {
+            throw new IllegalArgumentException("Backup file is empty");
+        }
         JSONObject root = new JSONObject(json);
         if (root.optInt("version", -1) != BACKUP_VERSION) {
             throw new IllegalArgumentException("Unsupported backup version");
         }
+        if (root.has("favorites") && !(root.opt("favorites") instanceof JSONObject)) {
+            throw new IllegalArgumentException("Invalid favorites section");
+        }
+        if (root.has("history") && !(root.opt("history") instanceof JSONObject)) {
+            throw new IllegalArgumentException("Invalid history section");
+        }
+        if (root.has("progress") && !(root.opt("progress") instanceof JSONArray)) {
+            throw new IllegalArgumentException("Invalid progress section");
+        }
+        if (root.has("settings") && !(root.opt("settings") instanceof JSONObject)) {
+            throw new IllegalArgumentException("Invalid settings section");
+        }
+        return root;
+    }
+
+    /** Restores from a JSON bundle produced by {@link #export()}. Overwrites current data only after validation. */
+    public void restoreFrom(String json) throws Exception {
+        JSONObject root = validatePayload(json);
 
         JSONObject favorites = root.optJSONObject("favorites");
         JSONObject history = root.optJSONObject("history");
+        java.util.Map<XtreamContentType, List<XtreamMediaItem>> parsedFavorites = new java.util.EnumMap<>(XtreamContentType.class);
+        java.util.Map<XtreamContentType, List<XtreamMediaItem>> parsedHistory = new java.util.EnumMap<>(XtreamContentType.class);
         for (XtreamContentType type : XtreamContentType.values()) {
             if (favorites != null) {
-                favoritesStore.replaceAll(type, itemsFromJson(type, favorites.optJSONArray(type.name())));
+                parsedFavorites.put(type, itemsFromJson(type, favorites.optJSONArray(type.name())));
             }
             if (history != null) {
-                historyStore.replaceAll(type, itemsFromJson(type, history.optJSONArray(type.name())));
+                parsedHistory.put(type, itemsFromJson(type, history.optJSONArray(type.name())));
             }
         }
 
+        List<JSONObject> parsedProgress = null;
         JSONArray progress = root.optJSONArray("progress");
         if (progress != null) {
-            List<JSONObject> entries = new ArrayList<>();
+            parsedProgress = new ArrayList<>();
             for (int index = 0; index < progress.length(); index++) {
                 JSONObject entry = progress.optJSONObject(index);
                 if (entry != null) {
-                    entries.add(entry);
+                    parsedProgress.add(entry);
                 }
             }
-            progressStore.replaceAll(entries);
+        }
+
+        // All sections validated and parsed — now commit atomically per store.
+        for (java.util.Map.Entry<XtreamContentType, List<XtreamMediaItem>> entry : parsedFavorites.entrySet()) {
+            favoritesStore.replaceAll(entry.getKey(), entry.getValue());
+        }
+        for (java.util.Map.Entry<XtreamContentType, List<XtreamMediaItem>> entry : parsedHistory.entrySet()) {
+            historyStore.replaceAll(entry.getKey(), entry.getValue());
+        }
+        if (parsedProgress != null) {
+            progressStore.replaceAll(parsedProgress);
         }
 
         JSONObject settings = root.optJSONObject("settings");
@@ -127,6 +168,18 @@ public final class BackupManager {
             settingsStore.setDimUpcomingProgram(settings.optBoolean("dimUpcomingProgram", true));
             if (settings.has("appTheme")) {
                 settingsStore.setAppTheme(settings.optString("appTheme", com.ztv.player.workspace.ThemePalette.DARK_ID));
+            }
+            if (settings.has("epgEnabled")) {
+                settingsStore.setEpgEnabled(settings.optBoolean("epgEnabled", true));
+            }
+            if (settings.has("catalogLiveEnabled")) {
+                settingsStore.setCatalogEnabled(XtreamContentType.LIVE, settings.optBoolean("catalogLiveEnabled", true));
+            }
+            if (settings.has("catalogMovieEnabled")) {
+                settingsStore.setCatalogEnabled(XtreamContentType.MOVIE, settings.optBoolean("catalogMovieEnabled", true));
+            }
+            if (settings.has("catalogSeriesEnabled")) {
+                settingsStore.setCatalogEnabled(XtreamContentType.SERIES, settings.optBoolean("catalogSeriesEnabled", true));
             }
             settingsStore.setDetailButtonOrder(toStringList(settings.optJSONArray("detailButtonOrder")));
             settingsStore.setHiddenDetailButtons(toStringSet(settings.optJSONArray("hiddenDetailButtons")));

@@ -1,0 +1,101 @@
+package com.ztv.player.workspace;
+
+import com.ztv.player.ContinueWatchingPolicy;
+import com.ztv.player.SeriesResumeResolver;
+import com.ztv.player.data.BackupManager;
+import com.ztv.player.data.WatchProgressStore;
+import com.ztv.player.data.XtreamContentType;
+import com.ztv.player.data.XtreamMediaItem;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+public final class V025FeaturesTest {
+
+    @Test
+    public void treatsNinetyPercentWatchedAsCompletedAndDropsFromContinueWatching() {
+        XtreamMediaItem movie89 = new XtreamMediaItem(XtreamContentType.MOVIE, "Almost", 1, "", "", "", "mp4");
+        XtreamMediaItem movie90 = new XtreamMediaItem(XtreamContentType.MOVIE, "Credits", 2, "", "", "", "mp4");
+
+        WatchProgressStore.EntrySnapshot snap89 = new WatchProgressStore.EntrySnapshot(movie89, 89_000L, 100_000L, false, 100L);
+        WatchProgressStore.EntrySnapshot snap90 = new WatchProgressStore.EntrySnapshot(movie90, 90_000L, 100_000L, false, 200L);
+
+        assertFalse(snap89.completed());
+        assertTrue(snap89.inProgress());
+        assertTrue(snap90.completed());
+        assertFalse(snap90.inProgress());
+
+        List<WatchProgressStore.EntrySnapshot> rail = ContinueWatchingPolicy.rail(Arrays.asList(snap89, snap90), null, 10);
+        assertEquals(1, rail.size());
+        assertEquals(1, rail.get(0).item().id());
+    }
+
+    @Test
+    public void seriesResolveTargetSkipsSeasonZeroAndAdvancesAfterNinetyPercent() {
+        XtreamMediaItem extra = new XtreamMediaItem(XtreamContentType.EPISODE, "Special", 10, "0", "", "", "mp4");
+        XtreamMediaItem ep1 = new XtreamMediaItem(XtreamContentType.EPISODE, "Pilot", 11, "1", "", "", "mp4");
+        XtreamMediaItem ep2 = new XtreamMediaItem(XtreamContentType.EPISODE, "Second", 12, "1", "", "", "mp4");
+        List<XtreamMediaItem> all = Arrays.asList(extra, ep1, ep2);
+
+        // Fresh series starts on Season 1 Episode 1, skipping Season 0 extras.
+        SeriesResumeResolver.Target start = SeriesResumeResolver.resolveTarget(Collections.emptyMap(), all);
+        assertNotNull(start);
+        assertEquals(SeriesResumeResolver.Action.START, start.action);
+        assertEquals(11, start.episode.id());
+
+        // Watching 92% of Episode 1 advances Continue to Episode 2.
+        Map<Integer, WatchProgressStore.EntrySnapshot> snaps = new LinkedHashMap<>();
+        snaps.put(11, new WatchProgressStore.EntrySnapshot(ep1, 92_000L, 100_000L, false, 1000L));
+        SeriesResumeResolver.Target next = SeriesResumeResolver.resolveTarget(snaps, all);
+        assertNotNull(next);
+        assertEquals(SeriesResumeResolver.Action.NEXT, next.action);
+        assertEquals(12, next.episode.id());
+
+        // Finishing the final episode offers Rewatch on Episode 1.
+        snaps.put(12, new WatchProgressStore.EntrySnapshot(ep2, 100_000L, 100_000L, true, 2000L));
+        SeriesResumeResolver.Target rewatch = SeriesResumeResolver.resolveTarget(snaps, all);
+        assertNotNull(rewatch);
+        assertEquals(SeriesResumeResolver.Action.REWATCH, rewatch.action);
+        assertEquals(11, rewatch.episode.id());
+    }
+
+    @Test
+    public void cleansSeasonMarkersFromDashboardHeroTitles() {
+        assertEquals("Breaking Bad", DashboardPage.cleanHeroTitle("Breaking Bad (Season 1)"));
+        assertEquals("Severance", DashboardPage.cleanHeroTitle("Severance (S02)"));
+        assertEquals("Dune", DashboardPage.cleanHeroTitle("Dune"));
+        assertEquals("", DashboardPage.cleanHeroTitle(null));
+    }
+
+    @Test
+    public void backupValidationRejectsMalformedPayloadsBeforeWriting() throws Exception {
+        assertNotNull(BackupManager.validatePayload("{\"version\":1,\"favorites\":{},\"progress\":[],\"settings\":{}}"));
+        String[] badPayloads = {
+                "",
+                "{not json",
+                "{\"version\":99}",
+                "{\"version\":1,\"favorites\":[]}",
+                "{\"version\":1,\"progress\":{}}",
+                "{\"version\":1,\"settings\":\"bad\"}"
+        };
+        for (String payload : badPayloads) {
+            try {
+                BackupManager.validatePayload(payload);
+                fail("Expected invalid backup to be rejected: " + payload);
+            } catch (Exception expected) {
+                // Expected rejection.
+            }
+        }
+    }
+}

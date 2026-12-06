@@ -31,6 +31,8 @@ public final class SettingsStore {
     private static final String KEY_VOICE_LANGUAGE = "voice_language";
     private static final String KEY_APP_LANGUAGE = "app_language";
     private static final String KEY_APP_THEME = "app_theme";
+    private static final String KEY_EPG_ENABLED = "epg_enabled";
+    private static final String KEY_CATALOG_ENABLED_PREFIX = "catalog_enabled_";
     private static final String KEY_SCREEN_EDGES = "screen_edges";
     private static final String KEY_HIDDEN_SECTIONS_PREFIX = "hidden_sections_";
     private static final String KEY_DETAIL_ORDER = "detail_button_order";
@@ -219,6 +221,30 @@ public final class SettingsStore {
     public void setAppTheme(String themeId) {
         preferences.edit().putString(KEY_APP_THEME,
                 com.ztv.player.workspace.ThemePalette.normalizeId(themeId)).apply();
+    }
+
+    /** Turning EPG off stops short-EPG requests and hides programme previews across Live TV. */
+    public boolean epgEnabled() {
+        return preferences.getBoolean(KEY_EPG_ENABLED, true);
+    }
+
+    public void setEpgEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_EPG_ENABLED, enabled).apply();
+    }
+
+    /** Independent Live TV / Movies / Series catalog loading toggles; saved data is always preserved. */
+    public boolean isCatalogEnabled(XtreamContentType type) {
+        if (type == null || type == XtreamContentType.EPISODE) {
+            return true;
+        }
+        return preferences.getBoolean(KEY_CATALOG_ENABLED_PREFIX + type.name(), true);
+    }
+
+    public void setCatalogEnabled(XtreamContentType type, boolean enabled) {
+        if (type == null || type == XtreamContentType.EPISODE) {
+            return;
+        }
+        preferences.edit().putBoolean(KEY_CATALOG_ENABLED_PREFIX + type.name(), enabled).apply();
     }
 
     public String audioDecoder() {

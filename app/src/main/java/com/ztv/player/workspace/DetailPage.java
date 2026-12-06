@@ -403,24 +403,47 @@ public final class DetailPage extends Page {
         }
         actions.removeAllViews();
         String meta;
+        String label;
         XtreamMediaItem target = item;
         if (item.type() == XtreamContentType.SERIES) {
-            XtreamMediaItem resume = resumeEpisode();
-            target = resume;
-            meta = resume == null ? "" : episodeCode(resume) + " · " + resume.title();
+            SeriesResumeResolver.Target resolved = resolveSeriesTarget();
+            target = resolved == null ? null : resolved.episode;
+            if (resolved == null) {
+                label = Tr.t("Play", "تشغيل");
+                meta = "";
+            } else if (resolved.action == SeriesResumeResolver.Action.RESUME) {
+                label = Tr.t("Continue", "استكمال");
+                String left = resolved.snapshot == null ? "" : com.ztv.player.ContinueWatchingPolicy.timeLeft(
+                        resolved.snapshot.positionMs(), resolved.snapshot.durationMs());
+                String ep = episodeCode(resolved.episode) + " · " + resolved.episode.title();
+                meta = left.isEmpty() ? ep : ep + " · " + left;
+            } else if (resolved.action == SeriesResumeResolver.Action.NEXT) {
+                label = Tr.t("Continue", "استكمال");
+                meta = episodeCode(resolved.episode) + " · " + resolved.episode.title();
+            } else if (resolved.action == SeriesResumeResolver.Action.REWATCH) {
+                label = Tr.t("Watch again", "مشاهدة مجددًا");
+                meta = episodeCode(resolved.episode) + " · " + resolved.episode.title();
+            } else {
+                label = Tr.t("Play", "تشغيل");
+                meta = episodeCode(resolved.episode) + " · " + resolved.episode.title();
+            }
         } else {
             WatchProgressStore.EntrySnapshot snapshot = host.progress.snapshot(XtreamContentType.MOVIE, item.id());
             if (snapshot != null && snapshot.inProgress()) {
-                meta = Tr.t("Resume · " + snapshot.progressPercent() + "% watched",
-                        "استئناف · شوهد " + snapshot.progressPercent() + "%");
+                label = Tr.t("Continue", "استكمال");
+                String left = com.ztv.player.ContinueWatchingPolicy.timeLeft(snapshot.positionMs(), snapshot.durationMs());
+                meta = left.isEmpty()
+                        ? Tr.t(snapshot.progressPercent() + "% watched", "شوهد " + snapshot.progressPercent() + "%")
+                        : left + " · " + snapshot.progressPercent() + "%";
+            } else if (snapshot != null && snapshot.completed()) {
+                label = Tr.t("Watch again", "مشاهدة مجددًا");
+                meta = info == null ? "" : formatDuration(info.duration());
             } else {
+                label = Tr.t("Play", "تشغيل");
                 meta = info == null ? "" : formatDuration(info.duration());
             }
         }
         XtreamMediaItem playTarget = target;
-        String label = item.type() == XtreamContentType.MOVIE
-                && host.progress.snapshot(XtreamContentType.MOVIE, item.id()) != null
-                && host.progress.snapshot(XtreamContentType.MOVIE, item.id()).inProgress() ? Tr.t("Resume", "استئناف") : Tr.t("Play", "تشغيل");
         LinearLayout play = Widgets.lightPrimary(context, "play_arrow", label, meta, () -> {
             if (item.type() == XtreamContentType.SERIES) {
                 if (playTarget != null) {
@@ -492,14 +515,53 @@ public final class DetailPage extends Page {
 
     private void showMore(View anchor) {
         LinearLayout menu = host.menuPanel();
-        if (!host.kidsMode()) {
+        XtreamMediaItem streamTarget = item.type() == XtreamContentType.SERIES ? resumeEpisode() : item;
+        if (!host.kidsMode() && streamTarget != null) {
             // Another player would escape Kids mode's watch-time limit.
-            host.menuItem(menu, Tr.t("Open in external player", "فتح في مشغّل خارجي"), "open_in_new", false, () -> {
-                XtreamMediaItem target = item.type() == XtreamContentType.SERIES ? resumeEpisode() : item;
-                if (target != null) {
-                    openExternally(target);
+            host.menuItem(menu, Tr.t("Open in external player", "فتح في مشغّل خارجي"), "open_in_new", false,
+                    () -> openExternally(streamTarget));
+            host.menuItem(menu, Tr.t("Copy stream URL", "نسخ رابط البث"), "content_copy", false,
+                    () -> copyStreamUrl(streamTarget));
+        }
+        if (item.type() == XtreamContentType.SERIES && selectedSeason != null) {
+            List<XtreamMediaItem> seasonEpisodes = seasons.get(selectedSeason);
+            if (seasonEpisodes != null && !seasonEpisodes.isEmpty()) {
+                boolean allWatched = watchedCount(seasonEpisodes) == seasonEpisodes.size();
+                host.menuItem(menu,
+                        allWatched ? Tr.t("Mark season unwatched", "إلغاء مشاهدة الموسم")
+                                : Tr.t("Mark season watched", "تحديد الموسم كمُشاهَد"),
+                        allWatched ? "check_circle_outline" : "done_all", false, () -> {
+                            for (XtreamMediaItem ep : seasonEpisodes) {
+                                if (allWatched) {
+                                    host.progress.remove(XtreamContentType.EPISODE, ep.id());
+                                } else {
+                                    host.progress.markCompleted(ep, 1L);
+                                }
+                            }
+                            renderActions();
+                            renderEpisodes();
+                            host.snack(allWatched ? Tr.t("Season marked unwatched", "تم إلغاء مشاهدة الموسم")
+                                    : Tr.t("Season marked watched", "تم تحديد الموسم كمُشاهَد"));
+                        });
+            }
+            host.menuItem(menu, Tr.t("Reset series progress", "إعادة ضبط تقدم المسلسل"), "restart_alt", false, () -> {
+                for (XtreamMediaItem ep : allEpisodes()) {
+                    host.progress.remove(XtreamContentType.EPISODE, ep.id());
                 }
+                renderActions();
+                renderEpisodes();
+                host.snack(Tr.t("Watch progress reset", "تمت إعادة ضبط تقدم المشاهدة"));
             });
+        } else if (item.type() == XtreamContentType.MOVIE) {
+            WatchProgressStore.EntrySnapshot snap = host.progress.snapshot(XtreamContentType.MOVIE, item.id());
+            if (snap != null) {
+                host.menuItem(menu, Tr.t("Reset watch progress", "إعادة ضبط تقدم المشاهدة"), "restart_alt", false, () -> {
+                    host.progress.remove(XtreamContentType.MOVIE, item.id());
+                    updateWatched();
+                    renderActions();
+                    host.snack(Tr.t("Watch progress reset", "تمت إعادة ضبط تقدم المشاهدة"));
+                });
+            }
         }
         host.menuItem(menu, host.favorites.isFavorite(item.type(), item.id()) ? Tr.t("Remove from favorites", "إزالة من المفضلة") : Tr.t("Add to favorites", "إضافة إلى المفضلة"),
                 "favorite_border", false, this::toggleFavorite);
@@ -508,6 +570,29 @@ public final class DetailPage extends Page {
             host.snack(Tr.t("Removed from recently viewed", "أُزيل من «شوهد مؤخرًا»"));
         });
         host.showMenu(anchor, menu);
+    }
+
+    private void copyStreamUrl(XtreamMediaItem target) {
+        String url = host.streamUrl(target);
+        android.content.ClipboardManager clipboard = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null && url != null && !url.isEmpty()) {
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(target.title(), url));
+            host.snack(Tr.t("Stream URL copied", "تم نسخ رابط البث"));
+        }
+    }
+
+    private int watchedCount(List<XtreamMediaItem> episodes) {
+        int count = 0;
+        if (episodes == null) {
+            return 0;
+        }
+        for (XtreamMediaItem ep : episodes) {
+            WatchProgressStore.EntrySnapshot snap = host.progress.snapshot(XtreamContentType.EPISODE, ep.id());
+            if (snap != null && snap.completed()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private void openExternally(XtreamMediaItem target) {
@@ -659,25 +744,25 @@ public final class DetailPage extends Page {
         return all;
     }
 
-    private XtreamMediaItem resumeEpisode() {
+    private SeriesResumeResolver.Target resolveSeriesTarget() {
         List<XtreamMediaItem> all = allEpisodes();
         if (all.isEmpty()) {
             return null;
         }
-        XtreamMediaItem resume = SeriesResumeResolver.findResumeEpisode(host.progress.list(XtreamContentType.EPISODE), all);
-        if (resume != null) {
-            XtreamMediaItem own = episodeById(resume.id());
-            return own != null ? own : resume;
+        SeriesResumeResolver.Target target = SeriesResumeResolver.resolveTarget(
+                host.progress.snapshotsFor(XtreamContentType.EPISODE), all);
+        if (target == null) {
+            return null;
         }
-        XtreamMediaItem last = SeriesResumeResolver.findLastWatchedEpisode(host.progress.snapshotsFor(XtreamContentType.EPISODE), all);
-        if (last != null) {
-            int index = SeriesResumeResolver.findEpisodeIndex(all, last);
-            if (index >= 0 && index + 1 < all.size()) {
-                return all.get(index + 1);
-            }
-            return last;
-        }
-        return all.get(0);
+        XtreamMediaItem own = episodeById(target.episode.id());
+        return own != null && own != target.episode
+                ? new SeriesResumeResolver.Target(own, target.action, target.snapshot)
+                : target;
+    }
+
+    private XtreamMediaItem resumeEpisode() {
+        SeriesResumeResolver.Target target = resolveSeriesTarget();
+        return target == null ? null : target.episode;
     }
 
     private String episodeCode(XtreamMediaItem episode) {
@@ -758,34 +843,58 @@ public final class DetailPage extends Page {
         }
         LinearLayout header = Nator.row(context);
         header.addView(Nator.text(context, Tr.t("Episodes", "الحلقات"), 18, Nator.W600, Nator.HEADING), Nator.margins(context, Nator.wrap(), 0, 0, 10, 0));
-        HorizontalScrollView pillsScroll = new HorizontalScrollView(context);
-        pillsScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout pills = Nator.row(context);
-        for (String season : seasons.keySet()) {
-            boolean selected = season.equals(selectedSeason);
-            TextView pill = Nator.text(context, Tr.t("Season ", "الموسم ") + season, 13, selected ? Nator.W500 : Nator.W400,
-                    selected ? Nator.HEADING : Nator.BODY);
-            pill.setGravity(Gravity.CENTER);
-            Nator.pad(pill, 12, 0, 12, 0);
-            pill.setBackground(Nator.states(
-                    selected ? Nator.roundedStroke(context, Nator.WIDGET_BG, 999, 1, Nator.GHOST_BORDER)
-                            : Nator.roundedStroke(context, 0, 999, 1, 0),
-                    Nator.roundedStroke(context, selected ? Nator.WIDGET_BG : Nator.HOVER_OVERLAY, 999, 1, Nator.GHOST_BORDER)));
-            Nator.focusable(pill, 999);
-            pill.setOnClickListener(v -> {
-                selectedSeason = season;
-                renderEpisodes();
-                View again = episodesSection.findViewWithTag("season-" + season);
-                if (again != null) {
-                    again.requestFocus();
-                }
-            });
-            pill.setTag("season-" + season);
-            pills.addView(pill, Nator.margins(context, Nator.size(context, -2, 30), 0, 0, 4, 0));
+        if (seasons.size() >= 5 && selectedSeason != null) {
+            int done = watchedCount(episodes);
+            String label = Tr.t("Season ", "الموسم ") + selectedSeason
+                    + (done > 0 ? "  ·  " + done + "/" + episodes.size() : "");
+            LinearLayout picker = Nator.row(context);
+            picker.setBackground(Nator.states(
+                    Nator.roundedStroke(context, Nator.WIDGET_BG, 999, 1, Nator.GHOST_BORDER),
+                    Nator.roundedStroke(context, Nator.CARD_HOVER_BG, 999, 1, Nator.OUTLINE)));
+            Nator.pad(picker, 14, 0, 10, 0);
+            Nator.focusable(picker, 999);
+            picker.addView(Nator.text(context, label, 13, Nator.W500, Nator.HEADING));
+            picker.addView(Nator.icon(context, "expand_more", 18, Nator.EYEBROW), Nator.margins(context, Nator.size(context, 18, 18), 4, 0, 0, 0));
+            picker.setTag("season-" + selectedSeason);
+            picker.setOnClickListener(this::showSeasonPicker);
+            header.addView(picker, Nator.size(context, -2, 32));
+        } else {
+            HorizontalScrollView pillsScroll = new HorizontalScrollView(context);
+            pillsScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout pills = Nator.row(context);
+            for (String season : seasons.keySet()) {
+                boolean selected = season.equals(selectedSeason);
+                List<XtreamMediaItem> list = seasons.get(season);
+                int done = watchedCount(list);
+                String chipLabel = Tr.t("Season ", "الموسم ") + season
+                        + (done > 0 && list != null ? " · " + done + "/" + list.size() : "");
+                TextView pill = Nator.text(context, chipLabel, 13, selected ? Nator.W500 : Nator.W400,
+                        selected ? Nator.HEADING : Nator.BODY);
+                pill.setGravity(Gravity.CENTER);
+                Nator.pad(pill, 12, 0, 12, 0);
+                pill.setBackground(Nator.states(
+                        selected ? Nator.roundedStroke(context, Nator.WIDGET_BG, 999, 1, Nator.GHOST_BORDER)
+                                : Nator.roundedStroke(context, 0, 999, 1, 0),
+                        Nator.roundedStroke(context, selected ? Nator.WIDGET_BG : Nator.HOVER_OVERLAY, 999, 1, Nator.GHOST_BORDER)));
+                Nator.focusable(pill, 999);
+                pill.setOnClickListener(v -> {
+                    selectedSeason = season;
+                    renderEpisodes();
+                    View again = episodesSection.findViewWithTag("season-" + season);
+                    if (again != null) {
+                        again.requestFocus();
+                    }
+                });
+                pill.setTag("season-" + season);
+                pills.addView(pill, Nator.margins(context, Nator.size(context, -2, 30), 0, 0, 4, 0));
+            }
+            pillsScroll.addView(pills);
+            header.addView(pillsScroll);
         }
-        pillsScroll.addView(pills);
-        header.addView(pillsScroll);
-        header.addView(Nator.text(context, Nator.plural(episodes.size(), "episode", "episodes", "حلقة واحدة", "حلقتان", "حلقات", "حلقة"), 12.5f, Nator.W400, Nator.EYEBROW),
+        int seasonWatched = watchedCount(episodes);
+        String epSummary = Nator.plural(episodes.size(), "episode", "episodes", "حلقة واحدة", "حلقتان", "حلقات", "حلقة")
+                + (seasonWatched > 0 ? "  ·  " + seasonWatched + "/" + episodes.size() + " " + Tr.t("watched", "مُشاهَد") : "");
+        header.addView(Nator.text(context, epSummary, 12.5f, Nator.W400, Nator.EYEBROW),
                 Nator.margins(context, Nator.wrap(), 10, 0, 0, 0));
         header.addView(Nator.spacer(context));
         header.addView(viewToggle());
@@ -810,6 +919,30 @@ public final class DetailPage extends Page {
             }
             unparkFocus();
         }
+    }
+
+    private void showSeasonPicker(View anchor) {
+        ScrollView scrollMenu = new ScrollView(context);
+        scrollMenu.setVerticalScrollBarEnabled(false);
+        LinearLayout menu = host.menuPanel();
+        for (Map.Entry<String, List<XtreamMediaItem>> entry : seasons.entrySet()) {
+            String season = entry.getKey();
+            List<XtreamMediaItem> list = entry.getValue();
+            int total = list == null ? 0 : list.size();
+            int done = watchedCount(list);
+            String label = Tr.t("Season ", "الموسم ") + season + "  ·  " + done + "/" + total;
+            host.menuItem(menu, label, done == total && total > 0 ? "check_circle" : null,
+                    season.equals(selectedSeason), () -> {
+                        selectedSeason = season;
+                        renderEpisodes();
+                        View again = episodesSection.findViewWithTag("season-" + season);
+                        if (again != null) {
+                            again.requestFocus();
+                        }
+                    });
+        }
+        scrollMenu.addView(menu, new ScrollView.LayoutParams(-2, -2));
+        host.showMenu(anchor, scrollMenu);
     }
 
     private static boolean isInside(View view, View ancestor) {
@@ -871,13 +1004,13 @@ public final class DetailPage extends Page {
         disc.addView(Nator.icon(context, "play_arrow", 18, 0xFF0A0E14), new FrameLayout.LayoutParams(-1, -1));
         thumb.addView(disc, new FrameLayout.LayoutParams(Nator.px(context, 34), Nator.px(context, 34), Gravity.CENTER));
         WatchProgressStore.EntrySnapshot snapshot = host.progress.snapshot(XtreamContentType.EPISODE, episode.id());
-        if (snapshot != null && snapshot.progressPercent() > 0) {
+        if (snapshot != null && snapshot.inProgress() && snapshot.progressPercent() > 0) {
             LinearLayout track = Nator.row(context);
             track.setBackgroundColor(0x66000000);
             View fill = new View(context);
-            fill.setBackgroundColor(snapshot.completed() ? Nator.SUCCESS : Nator.SELECTION);
-            track.addView(fill, new LinearLayout.LayoutParams(0, -1, snapshot.completed() ? 100 : snapshot.progressPercent()));
-            track.addView(new View(context), new LinearLayout.LayoutParams(0, -1, snapshot.completed() ? 0 : 100 - snapshot.progressPercent()));
+            fill.setBackgroundColor(Nator.SELECTION);
+            track.addView(fill, new LinearLayout.LayoutParams(0, -1, snapshot.progressPercent()));
+            track.addView(new View(context), new LinearLayout.LayoutParams(0, -1, 100 - snapshot.progressPercent()));
             thumb.addView(track, new FrameLayout.LayoutParams(-1, Nator.px(context, 3), Gravity.BOTTOM));
         }
         row.addView(thumb, Nator.margins(context, Nator.size(context, 168, 95), 0, 0, 16, 0));
@@ -900,12 +1033,53 @@ public final class DetailPage extends Page {
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         boolean watched = snapshot != null && snapshot.completed();
-        row.addView(Nator.icon(context, watched ? "check_circle" : "check_circle_outline", 16, watched ? Nator.SUCCESS : Nator.BODY),
-                Nator.margins(context, Nator.size(context, 28, 28), 12, 0, 8, 0));
-        row.addView(Nator.icon(context, "more_horiz", 16, Nator.BODY), Nator.size(context, 28, 28));
+        TextView watchIcon = Nator.icon(context, watched ? "check_circle" : "check_circle_outline", 18, watched ? Nator.SUCCESS : Nator.BODY);
+        watchIcon.setOnClickListener(v -> toggleEpisodeWatched(episode));
+        row.addView(watchIcon, Nator.margins(context, Nator.size(context, 32, 32), 12, 0, 4, 0));
+        TextView moreIcon = Nator.icon(context, "more_horiz", 18, Nator.BODY);
+        moreIcon.setOnClickListener(v -> showEpisodeMenu(v, episode));
+        row.addView(moreIcon, Nator.size(context, 32, 32));
         row.setOnClickListener(v -> host.play(episode, allEpisodes()));
+        row.setOnLongClickListener(v -> {
+            showEpisodeMenu(v, episode);
+            return true;
+        });
         row.setTag("episode-" + episode.id());
         return row;
+    }
+
+    private void toggleEpisodeWatched(XtreamMediaItem episode) {
+        WatchProgressStore.EntrySnapshot snap = host.progress.snapshot(XtreamContentType.EPISODE, episode.id());
+        if (snap != null && snap.completed()) {
+            host.progress.remove(XtreamContentType.EPISODE, episode.id());
+        } else {
+            host.progress.markCompleted(episode, 1L);
+        }
+        renderActions();
+        renderEpisodes();
+    }
+
+    private void showEpisodeMenu(View anchor, XtreamMediaItem episode) {
+        LinearLayout menu = host.menuPanel();
+        WatchProgressStore.EntrySnapshot snap = host.progress.snapshot(XtreamContentType.EPISODE, episode.id());
+        boolean watched = snap != null && snap.completed();
+        host.menuItem(menu,
+                watched ? Tr.t("Mark as unwatched", "تحديد كغير مُشاهَد") : Tr.t("Mark as watched", "تحديد كمُشاهَد"),
+                watched ? "check_circle_outline" : "check_circle", false, () -> toggleEpisodeWatched(episode));
+        if (snap != null) {
+            host.menuItem(menu, Tr.t("Reset episode progress", "إعادة ضبط تقدم الحلقة"), "restart_alt", false, () -> {
+                host.progress.remove(XtreamContentType.EPISODE, episode.id());
+                renderActions();
+                renderEpisodes();
+            });
+        }
+        if (!host.kidsMode()) {
+            host.menuItem(menu, Tr.t("Open in external player", "فتح في مشغّل خارجي"), "open_in_new", false,
+                    () -> openExternally(episode));
+            host.menuItem(menu, Tr.t("Copy stream URL", "نسخ رابط البث"), "content_copy", false,
+                    () -> copyStreamUrl(episode));
+        }
+        host.showMenu(anchor, menu);
     }
 
     private void renderEpisodeGrid(List<XtreamMediaItem> episodes) {

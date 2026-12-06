@@ -41,18 +41,45 @@ import java.util.Set;
  */
 public final class CatalogPage extends Page implements Catalog.LibraryListener {
     private enum Sort {
-        SERVER("Server sorting", "ترتيب الخادم"),
-        DATE_DESC("Date Added (Latest First)", "تاريخ الإضافة (الأحدث أولًا)"),
-        DATE_ASC("Date Added (Oldest First)", "تاريخ الإضافة (الأقدم أولًا)"),
-        NAME_ASC("Name A-Z", "الاسم (أ-ي)"),
-        NAME_DESC("Name Z-A", "الاسم (ي-أ)"),
-        TOP_RATED("Top rated", "الأعلى تقييمًا"),
-        LOWEST_RATED("Lowest rated first", "الأقل تقييمًا أولًا");
+        SERVER("Server sorting", "ترتيب الخادم", "Server", "الخادم"),
+        DATE_DESC("Date Added (Latest First)", "تاريخ الإضافة (الأحدث أولًا)", "Newest", "الأحدث"),
+        DATE_ASC("Date Added (Oldest First)", "تاريخ الإضافة (الأقدم أولًا)", "Oldest", "الأقدم"),
+        NAME_ASC("Name A-Z", "الاسم (أ-ي)", "A–Z", "أ-ي"),
+        NAME_DESC("Name Z-A", "الاسم (ي-أ)", "Z–A", "ي-أ"),
+        TOP_RATED("Top rated", "الأعلى تقييمًا", "Top rated", "الأعلى تقييمًا"),
+        LOWEST_RATED("Lowest rated first", "الأقل تقييمًا أولًا", "Lowest rated", "الأقل تقييمًا");
+
+        private final String english;
+        private final String arabic;
+        private final String shortEnglish;
+        private final String shortArabic;
+
+        Sort(String english, String arabic, String shortEnglish, String shortArabic) {
+            this.english = english;
+            this.arabic = arabic;
+            this.shortEnglish = shortEnglish;
+            this.shortArabic = shortArabic;
+        }
+
+        String label() {
+            return Tr.t(english, arabic);
+        }
+
+        String shortLabel() {
+            return Tr.t(shortEnglish, shortArabic);
+        }
+    }
+
+    private enum WatchFilter {
+        ALL("All titles", "الكل"),
+        UNWATCHED("Unwatched", "لم يُشاهد"),
+        IN_PROGRESS("In progress", "قيد المشاهدة"),
+        WATCHED("Watched", "تمت مشاهدته");
 
         private final String english;
         private final String arabic;
 
-        Sort(String english, String arabic) {
+        WatchFilter(String english, String arabic) {
             this.english = english;
             this.arabic = arabic;
         }
@@ -89,6 +116,7 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
     private String query = "";
     private Sort sort;
     private int minRating;
+    private WatchFilter watchFilter = WatchFilter.ALL;
     private CategorySort categorySort = CategorySort.SERVER;
     private String categoryFilter = "";
     private boolean showingData;
@@ -109,6 +137,7 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
     private TextView headerSubtitle;
     private TextView sortChipLabel;
     private TextView ratingChip;
+    private TextView watchChip;
     private int columns = 5;
     private int lastCategoryPosition;
     private int lastGridPosition;
@@ -550,12 +579,19 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
         List<XtreamMediaItem> base = section != null ? new ArrayList<>(section.items())
                 : Catalog.allItems(visibleSections());
         List<XtreamMediaItem> result = new ArrayList<>();
-        String needle = query.toLowerCase(Locale.ROOT);
+        SearchMatcher matcher = query.isEmpty() ? null : SearchMatcher.of(query);
+        Map<Integer, WatchProgressStore.EntrySnapshot> progressMap =
+                type == XtreamContentType.MOVIE && watchFilter != WatchFilter.ALL
+                        ? host.progress.snapshotsFor(XtreamContentType.MOVIE)
+                        : null;
         for (XtreamMediaItem item : base) {
-            if (!needle.isEmpty() && !item.title().toLowerCase(Locale.ROOT).contains(needle)) {
+            if (matcher != null && matcher.score(item.title()) == SearchMatcher.NO_MATCH) {
                 continue;
             }
             if (minRating > 0 && ratingOf(item) < minRating) {
+                continue;
+            }
+            if (progressMap != null && !matchesWatchFilter(progressMap.get(item.id()), watchFilter)) {
                 continue;
             }
             result.add(item);
@@ -589,6 +625,20 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
         return result;
     }
 
+    private static boolean matchesWatchFilter(WatchProgressStore.EntrySnapshot snapshot, WatchFilter filter) {
+        switch (filter) {
+            case WATCHED:
+                return snapshot != null && snapshot.completed();
+            case IN_PROGRESS:
+                return snapshot != null && snapshot.inProgress();
+            case UNWATCHED:
+                return snapshot == null || (!snapshot.completed() && !snapshot.inProgress());
+            case ALL:
+            default:
+                return true;
+        }
+    }
+
     private static double ratingOf(XtreamMediaItem item) {
         try {
             return item.rating().isEmpty() ? 0 : Double.parseDouble(item.rating());
@@ -617,11 +667,15 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
         headerTitle.setText(section == null ? Tr.t("All items", "كل العناصر") : section.title());
         headerSubtitle.setText(Nator.plural(items.size(), "item", "items", "عنصر واحد", "عنصران", "عناصر", "عنصر"));
         if (sortChipLabel != null) {
-            sortChipLabel.setText(sort.label());
+            sortChipLabel.setText(sort.shortLabel());
         }
         if (ratingChip != null) {
             ratingChip.setVisibility(minRating > 0 ? View.VISIBLE : View.GONE);
-            ratingChip.setText(minRating + ".0 and higher");
+            ratingChip.setText("★ " + minRating + ".0+");
+        }
+        if (watchChip != null) {
+            watchChip.setVisibility(type == XtreamContentType.MOVIE && watchFilter != WatchFilter.ALL ? View.VISIBLE : View.GONE);
+            watchChip.setText(watchFilter.label() + " ×");
         }
         gridAdapter.setShowTitles(host.prefs.bool(SettingsPage.PREF_SHOW_TITLES, true) || !query.isEmpty());
         gridAdapter.setItems(items);
@@ -665,7 +719,7 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
             Nator.pad(sortChip, 10, 0, 12, 0);
             Nator.focusable(sortChip, 999);
             sortChip.addView(Nator.icon(context, "sort", 18, Nator.ON_SURFACE_VARIANT), Nator.margins(context, Nator.size(context, 18, 18), 0, 0, 6, 0));
-            sortChipLabel = Nator.line(context, sort.label(), 12.48f, Nator.W600, Nator.ON_SURFACE_VARIANT);
+            sortChipLabel = Nator.line(context, sort.shortLabel(), 12.48f, Nator.W600, Nator.ON_SURFACE_VARIANT);
             sortChip.addView(sortChipLabel);
             sortChip.setOnClickListener(v -> showRefine(v));
             chips.addView(sortChip, Nator.size(context, -2, 34));
@@ -680,6 +734,17 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
             });
             ratingChip.setVisibility(View.GONE);
             chips.addView(ratingChip, Nator.margins(context, Nator.size(context, -2, 34), 8, 0, 0, 0));
+            watchChip = Nator.text(context, "", 12.48f, Nator.W600, Nator.SELECTION_TEXT);
+            watchChip.setGravity(Gravity.CENTER);
+            watchChip.setBackground(Nator.selection(context, 999));
+            Nator.pad(watchChip, 12, 0, 12, 0);
+            Nator.focusable(watchChip, 999);
+            watchChip.setOnClickListener(v -> {
+                watchFilter = WatchFilter.ALL;
+                renderContent(true);
+            });
+            watchChip.setVisibility(View.GONE);
+            chips.addView(watchChip, Nator.margins(context, Nator.size(context, -2, 34), 8, 0, 0, 0));
             chips.addView(Nator.spacer(context));
             LinearLayout refine = Nator.row(context);
             refine.setBackground(Nator.states(
@@ -746,8 +811,10 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
         contentRoot.addView(gridContainer, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    /** Refine menu: "Sort by" + "Minimum rating" sections. */
+    /** Refine menu: "Sort by", "Watch status" (movies), and "Minimum rating" in a scrollable panel. */
     private void showRefine(View anchor) {
+        android.widget.ScrollView scrollMenu = new android.widget.ScrollView(context);
+        scrollMenu.setVerticalScrollBarEnabled(false);
         LinearLayout menu = host.menuPanel();
         menu.addView(menuSectionLabel(Tr.t("Sort by", "الترتيب حسب")));
         for (Sort option : Sort.values()) {
@@ -759,6 +826,15 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
                 renderContent(true);
             });
         }
+        if (type == XtreamContentType.MOVIE) {
+            menu.addView(menuSectionLabel(Tr.t("Watch status", "حالة المشاهدة")));
+            for (WatchFilter option : WatchFilter.values()) {
+                host.menuItem(menu, option.label(), null, option == watchFilter, () -> {
+                    watchFilter = option;
+                    renderContent(true);
+                });
+            }
+        }
         menu.addView(menuSectionLabel(Tr.t("Minimum rating", "أقل تقييم")));
         int[] ratings = {0, 5, 6, 7, 8};
         for (int value : ratings) {
@@ -768,7 +844,8 @@ public final class CatalogPage extends Page implements Catalog.LibraryListener {
                         renderContent(true);
                     });
         }
-        host.showMenu(anchor, menu);
+        scrollMenu.addView(menu, new android.widget.ScrollView.LayoutParams(-2, -2));
+        host.showMenu(anchor, scrollMenu);
     }
 
     private TextView menuSectionLabel(String label) {

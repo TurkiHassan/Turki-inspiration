@@ -222,8 +222,10 @@ public final class WatchProgressStore {
             return durationMs;
         }
 
+        public static final int COMPLETION_PERCENT = 90;
+
         public boolean completed() {
-            return completed;
+            return completed || (durationMs > 0L && progressPercent() >= COMPLETION_PERCENT);
         }
 
         public long updatedAtMs() {
@@ -239,7 +241,7 @@ public final class WatchProgressStore {
         }
 
         public boolean inProgress() {
-            return !completed && positionMs > 0L;
+            return !completed() && positionMs > 0L;
         }
     }
 }

@@ -123,7 +123,7 @@ public final class SettingsPage extends Page {
             {"kids", "family kids children child parental parent pin lock bedtime limit time عائلي العائلي عائلة أطفال الأطفال"},
             {"playback", "playback player auto-play autoplay next episode recently viewed history size"},
             {"dashboard", "dashboard rails continue watching favorites recently added sources live"},
-            {"categories", "categories category hide hidden manage library"},
+            {"categories", "categories category hide hidden manage library epg guide program catalogs live movies series فئات مكتبة دليل البرامج أقسام"},
             {"backup", "backup export import restore data cache clear sign out logout"},
             {"about", "about version server interface iptvnator license"},
     };
@@ -316,7 +316,33 @@ public final class SettingsPage extends Page {
                 railToggle(rails, PREF_RAIL_RECENTLY_ADDED, Tr.t("Recently Added on Xtream", "أُضيف حديثًا"), Tr.t("The newest movies and series.", "أحدث الأفلام والمسلسلات."));
                 break;
             case "categories":
-                heading(page, Tr.t("Categories", "الفئات"), Tr.t("Hide categories you never watch. Hidden categories disappear from the panel and search.", "أخفِ الفئات التي لا تشاهدها. الفئات المخفية تختفي من القائمة ومن البحث."));
+                heading(page, Tr.t("Library & Categories", "المكتبة والفئات"), Tr.t("Choose which Xtream catalogs to load, control EPG, and hide categories you never watch.", "اختر أقسام Xtream التي يتم تحميلها، وتحكم في دليل البرامج، وأخفِ الفئات التي لا تشاهدها."));
+                LinearLayout catalogs = card(page, Tr.t("Xtream catalogs", "أقسام المكتبة"));
+                toggleRow(catalogs, Tr.t("Live TV", "القنوات المباشرة"),
+                        Tr.t("Show the Live TV section and load live channels. Turning it off keeps your saved favorites and history.", "إظهار قسم القنوات وتحميل البث المباشر. إيقافه يحتفظ بمفضلتك وسجلك."),
+                        host.settings.isCatalogEnabled(XtreamContentType.LIVE), value -> {
+                            host.settings.setCatalogEnabled(XtreamContentType.LIVE, value);
+                            host.applyCatalogSettings();
+                        });
+                toggleRow(catalogs, Tr.t("Movies", "الأفلام"),
+                        Tr.t("Show the Movies section and load VOD titles. Disabling preserves watch progress.", "إظهار قسم الأفلام وتحميل المكتبة. إيقافه يحتفظ بتقدم المشاهدة."),
+                        host.settings.isCatalogEnabled(XtreamContentType.MOVIE), value -> {
+                            host.settings.setCatalogEnabled(XtreamContentType.MOVIE, value);
+                            host.applyCatalogSettings();
+                        });
+                toggleRow(catalogs, Tr.t("Series", "المسلسلات"),
+                        Tr.t("Show the Series section and load TV shows. Disabling preserves episode progress.", "إظهار قسم المسلسلات وتحميل المواسم. إيقافه يحتفظ بتقدم الحلقات."),
+                        host.settings.isCatalogEnabled(XtreamContentType.SERIES), value -> {
+                            host.settings.setCatalogEnabled(XtreamContentType.SERIES, value);
+                            host.applyCatalogSettings();
+                        });
+                LinearLayout epgCard = card(page, Tr.t("Programme guide (EPG)", "دليل البرامج (EPG)"));
+                toggleRow(epgCard, Tr.t("Show programme guide (EPG)", "إظهار دليل البرامج (EPG)"),
+                        Tr.t("Turn off to stop EPG network requests and hide current programme previews under channels. Logos and playback stay untouched.", "أوقفه لإيقاف طلبات دليل البرامج وإخفاء اسم البرنامج الحالي تحت القنوات، مع بقاء الشعارات والتشغيل كما هما."),
+                        host.settings.epgEnabled(), value -> {
+                            host.settings.setEpgEnabled(value);
+                            host.applyCatalogSettings();
+                        });
                 LinearLayout cats = card(page, Tr.t("Manage categories", "إدارة الفئات"));
                 actionRow(cats, Tr.t("Live TV categories", "فئات القنوات"), hiddenSummary(XtreamContentType.LIVE), Tr.t("Manage", "إدارة"), () -> manage(XtreamContentType.LIVE));
                 actionRow(cats, Tr.t("Movie categories", "فئات الأفلام"), hiddenSummary(XtreamContentType.MOVIE), Tr.t("Manage", "إدارة"), () -> manage(XtreamContentType.MOVIE));

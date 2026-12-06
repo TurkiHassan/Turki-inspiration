@@ -136,6 +136,7 @@ public final class WorkspaceActivity extends Activity {
         playlists = new PlaylistIndex(this);
         api = new XtreamApiClient(serverConfig);
         catalog = new Catalog(this, api, new LibraryDiskCache(getCacheDir()));
+        catalog.setEpgEnabled(settings.epgEnabled());
         kids = new KidsStore(this);
         if (kids.autoStart() && kids.hasPin()) {
             kids.setActive(true);
@@ -557,7 +558,7 @@ public final class WorkspaceActivity extends Activity {
         if (requested != null) {
             try {
                 openSection(Page.Section.valueOf(requested));
-                catalog.prefetch(XtreamContentType.MOVIE, XtreamContentType.LIVE, XtreamContentType.SERIES);
+                prefetchEnabledCatalogs();
                 return;
             } catch (IllegalArgumentException ignored) {
                 // Unknown section: fall through to the normal start page.
@@ -572,8 +573,45 @@ public final class WorkspaceActivity extends Activity {
                 section = Page.Section.DASHBOARD;
             }
         }
+        if (!isSectionEnabled(section)) {
+            section = Page.Section.DASHBOARD;
+        }
         openSection(section);
-        catalog.prefetch(XtreamContentType.MOVIE, XtreamContentType.LIVE, XtreamContentType.SERIES);
+        prefetchEnabledCatalogs();
+    }
+
+    private void prefetchEnabledCatalogs() {
+        List<XtreamContentType> enabled = new ArrayList<>();
+        if (settings.isCatalogEnabled(XtreamContentType.MOVIE)) {
+            enabled.add(XtreamContentType.MOVIE);
+        }
+        if (settings.isCatalogEnabled(XtreamContentType.LIVE)) {
+            enabled.add(XtreamContentType.LIVE);
+        }
+        if (settings.isCatalogEnabled(XtreamContentType.SERIES)) {
+            enabled.add(XtreamContentType.SERIES);
+        }
+        if (!enabled.isEmpty()) {
+            catalog.prefetch(enabled.toArray(new XtreamContentType[0]));
+        }
+    }
+
+    private boolean isSectionEnabled(Page.Section section) {
+        if (section == Page.Section.VOD) {
+            return settings.isCatalogEnabled(XtreamContentType.MOVIE);
+        }
+        if (section == Page.Section.LIVE) {
+            return settings.isCatalogEnabled(XtreamContentType.LIVE);
+        }
+        if (section == Page.Section.SERIES) {
+            return settings.isCatalogEnabled(XtreamContentType.SERIES);
+        }
+        return true;
+    }
+
+    void applyCatalogSettings() {
+        catalog.setEpgEnabled(settings.epgEnabled());
+        rebuildRailContext();
     }
 
     // ─── Navigation ─────────────────────────────────────────────────────────
@@ -1102,9 +1140,15 @@ public final class WorkspaceActivity extends Activity {
         barParams.gravity = Gravity.CENTER_HORIZONTAL;
         accent.addView(bar, barParams);
         railContext.addView(accent, Nator.margins(this, Nator.size(this, 45, 2), 0, -6, 0, 4));
-        addRailLink(railContext, Page.Section.VOD, "movie", Tr.t("Movies", "الأفلام"));
-        addRailLink(railContext, Page.Section.LIVE, "live_tv", Tr.t("Live TV", "القنوات"));
-        addRailLink(railContext, Page.Section.SERIES, "tv", Tr.t("Series", "المسلسلات"));
+        if (settings.isCatalogEnabled(XtreamContentType.MOVIE)) {
+            addRailLink(railContext, Page.Section.VOD, "movie", Tr.t("Movies", "الأفلام"));
+        }
+        if (settings.isCatalogEnabled(XtreamContentType.LIVE)) {
+            addRailLink(railContext, Page.Section.LIVE, "live_tv", Tr.t("Live TV", "القنوات"));
+        }
+        if (settings.isCatalogEnabled(XtreamContentType.SERIES)) {
+            addRailLink(railContext, Page.Section.SERIES, "tv", Tr.t("Series", "المسلسلات"));
+        }
         View divider = Nator.hairline(this, Nator.alpha(Nator.OUTLINE_VARIANT, 0.25f * 2f));
         railContext.addView(divider, Nator.margins(this, Nator.size(this, 24, 1), 0, 3, 0, 3));
         addRailLink(railContext, Page.Section.RECENTLY_ADDED, "new_releases", Tr.t("Recently added", "أُضيف حديثًا"));
@@ -1445,6 +1489,10 @@ public final class WorkspaceActivity extends Activity {
             params.leftMargin = at[0] - rootAt[0];
         }
         params.topMargin = at[1] - rootAt[1] + anchor.getHeight() + Nator.px(this, 4);
+        int maxMenuHeight = Math.max(Nator.px(this, 180), root.getHeight() - params.topMargin - Nator.px(this, 16));
+        if (menu instanceof android.widget.ScrollView && menu.getMeasuredHeight() > maxMenuHeight) {
+            params.height = maxMenuHeight;
+        }
         menu.setElevation(Nator.fpx(this, 8));
         scrim.addView(menu, params);
         overlayLayer.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
@@ -1459,7 +1507,13 @@ public final class WorkspaceActivity extends Activity {
                 previousFocus.requestFocus();
             }
         });
-        menu.post(menu::requestFocus);
+        menu.post(() -> {
+            if (menu instanceof android.widget.ScrollView && ((ViewGroup) menu).getChildCount() > 0) {
+                ((ViewGroup) menu).getChildAt(0).requestFocus();
+            } else {
+                menu.requestFocus();
+            }
+        });
     }
 
     public void dismissTopOverlay() {

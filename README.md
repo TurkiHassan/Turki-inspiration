@@ -16,7 +16,13 @@ with the Xtream Codes server address, username and password from their own provi
 - Search that tolerates spelling: Arabic letter variants and diacritics, Arabic-Indic digits,
   words in any order, number words ("MBC one", "روتانا واحد"), and Arabic spellings of Latin
   channel names ("ام بي سي اكشن" finds "MBC-Action-HD", "الجزيرة" finds "Al Jazeera")
-- Dashboard, favorites, watch history and resume ("continue watching"), with episode artwork
+- Dashboard, favorites, watch history and resume ("continue watching") with 90% completion detection,
+  Season 0 (extras) skipping, episode artwork, interactive hero banner controls (previous/next/pause),
+  and favorite live channels on air
+- Movie & series detail pages with smart Continue/Watch again buttons, watched counts per season,
+  a dropdown season picker for 5+ seasons, mark-season-watched, reset progress, and copy stream URL
+- Movies Refine menu with watch status filter (All / Unwatched / In progress / Watched), minimum
+  rating, and compact sort chips
 - Several playlists: add as many Xtream accounts as you like and switch between them from the
   playlist chip in the header (OK, pick a playlist, OK). Each playlist keeps its own favorites,
   watch history, resume points, hidden categories and Family mode allow-list; the account that
@@ -28,10 +34,11 @@ with the Xtream Codes server address, username and password from their own provi
   history and Continue Watching
 - Full Arabic interface with right-to-left layout (Settings › General › App language)
 - Six themes with live palette previews in Settings › Appearance (Dark, Light, Cream, Mocha, Night Owl and Black OLED)
+- Independent Xtream catalog toggles (Live TV / Movies / Series) and an EPG on/off toggle in Settings › Library & Categories
 - Built for the remote: a high-contrast two-tone focus ring that never looks like the "selected"
   state, a minimum text size for viewing from the sofa, and higher-contrast secondary text
 - Screen edges setting that shrinks the interface for TVs that crop the picture (overscan)
-- Short EPG (now / next) on live channels
+- Short EPG (now / next) on live channels (can be turned off in Settings)
 - Playback through AndroidX Media3 (ExoPlayer) with auto-reconnect and tuned live/VOD buffering
 - FFmpeg audio decoder fallback (AC-3, E-AC-3, DTS) for boxes without hardware support, plus automatic decoder fallback
 - Optional frame rate matching (AFR): switches the TV refresh rate to the video, e.g. 50 Hz for sports

@@ -74,11 +74,25 @@ public final class Catalog {
     private final Map<XtreamContentType, List<XtreamMediaSection>> visible = new EnumMap<>(XtreamContentType.class);
     private final Map<XtreamContentType, List<XtreamMediaSection>> visibleSource = new EnumMap<>(XtreamContentType.class);
     private KidsPolicy kids;
+    private boolean epgEnabled = true;
 
     public Catalog(Activity activity, XtreamApiClient api, LibraryDiskCache diskCache) {
         this.activity = activity;
         this.api = api;
         this.diskCache = diskCache;
+    }
+
+    public void setEpgEnabled(boolean enabled) {
+        this.epgEnabled = enabled;
+        if (!enabled) {
+            epgCache.evictAll();
+            epgTime.clear();
+            epgWaiting.clear();
+        }
+    }
+
+    public boolean epgEnabled() {
+        return epgEnabled;
     }
 
     public void setCredentials(XtreamCredentials credentials) {
@@ -405,6 +419,9 @@ public final class Catalog {
     // ─── EPG ────────────────────────────────────────────────────────────────
 
     public List<XtreamEpgProgram> cachedEpg(int streamId) {
+        if (!epgEnabled) {
+            return null;
+        }
         Long at = epgTime.get(streamId);
         if (at == null || SystemClock.elapsedRealtime() - at > 5 * 60 * 1000) {
             return null;
@@ -414,6 +431,10 @@ public final class Catalog {
 
     /** Short EPG for one channel; concurrent requests for the same channel share one call. */
     public void epg(int streamId, Result<List<XtreamEpgProgram>> result) {
+        if (!epgEnabled) {
+            result.onResult(Collections.emptyList());
+            return;
+        }
         List<XtreamEpgProgram> cached = cachedEpg(streamId);
         if (cached != null) {
             result.onResult(cached);
